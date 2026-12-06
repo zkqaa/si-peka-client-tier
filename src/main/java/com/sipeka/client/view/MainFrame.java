@@ -109,8 +109,8 @@ public class MainFrame extends JFrame {
         contentPanel.add(createPlaceholder("Modul 2: Master Data", "PIC: Nana Irawan — Cabang Game, Data Tim, Data Pemain (Roster)"), "MASTER");
         contentPanel.add(createPlaceholder("Modul 3: Kompetisi", "PIC: Alexander R. W. — Fase Kompetisi, Pertandingan & Skor, Klasemen"), "KOMPETISI");
         contentPanel.add(createPlaceholder("Modul 4: Pengaturan", "PIC: Alexander R. W. — Pengaturan Turnamen & WebSocket"), "PENGATURAN");
-        contentPanel.add(createPlaceholder("Modul 5: Transaksi & Kas (Internal)", "PIC: M. Azka Syamil J. — Metode, Kategori, Validasi, Kas Transaksi"), "KAS");
-        contentPanel.add(createPlaceholder("Modul 6: Report (Laporan)", "PIC: M. Azka Syamil J. — Laporan Arus Kas & Laporan Kompetisi"), "REPORT");
+        contentPanel.add(new KasModulePanel(), "KAS");
+        contentPanel.add(new ReportModulePanel(), "REPORT");
 
         rightArea.add(topBar, "growx, wrap");
         rightArea.add(contentPanel, "grow");
