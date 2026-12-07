@@ -3,7 +3,6 @@ package com.sipeka.client.view;
 import com.sipeka.client.api.ApiClient;
 import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
-import com.sipeka.client.view.component.ModulePlaceholderPanel;
 import com.sipeka.client.view.component.SidebarPanel;
 import com.sipeka.client.view.component.UiFactory;
 import net.miginfocom.swing.MigLayout;
@@ -89,9 +88,9 @@ public class MainFrame extends JFrame {
         registerModule(AppMenu.PENGATURAN, new PengaturanPanel());
         if (Session.hasAksesKas()) {
             // Panel kas tidak dibuat sama sekali untuk role tanpa akses kas
-            registerModule(AppMenu.KAS, new ModulePlaceholderPanel("5. Transaksi & Kas", "Muhammad Azka Syamil Jundulloh"));
+            registerModule(AppMenu.KAS, new KasPanel());
         }
-        registerModule(AppMenu.REPORT, new ModulePlaceholderPanel("6. Report (Laporan)", "Muhammad Azka Syamil Jundulloh"));
+        registerModule(AppMenu.REPORT, new ReportPanel());
     }
 
     private void registerModule(AppMenu menu, JComponent panel) {
