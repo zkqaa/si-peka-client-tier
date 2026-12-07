@@ -1,68 +1,97 @@
 package com.sipeka.client.view;
 
-import com.formdev.flatlaf.FlatClientProperties;
-import com.formdev.flatlaf.FlatLightLaf;
+import com.sipeka.client.api.ApiClient;
 import com.sipeka.client.util.Session;
+import com.sipeka.client.util.UiTheme;
+import com.sipeka.client.view.component.ModulePlaceholderPanel;
+import com.sipeka.client.view.component.SidebarPanel;
+import com.sipeka.client.view.component.UiFactory;
 import net.miginfocom.swing.MigLayout;
 
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
-import java.awt.*;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import javax.swing.BorderFactory;
+import javax.swing.JComponent;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Dimension;
 
+/**
+ * Frame utama: sidebar (navigasi) + header + konten CardLayout.
+ * MainFrame hanya merangkai modul; logika tiap modul ada di panelnya masing-masing (SRP).
+ */
 public class MainFrame extends JFrame {
-    // Palet Warna Modern (Navy Gelap & Biru Segar)
-    private static final Color SIDEBAR_BG   = new Color(0x0F, 0x17, 0x2A);
-    private static final Color SIDEBAR_TEXT = new Color(0xCB, 0xD5, 0xE1);
-    private static final Color ACCENT_BLUE  = new Color(0x25, 0x63, 0xEB);
-    private static final Color CONTENT_BG   = new Color(0xF1, 0xF5, 0xF9);
-    private static final Color CARD_BG      = Color.WHITE;
-    private static final Color TEXT_DARK    = new Color(0x0F, 0x17, 0x2A);
-    private static final Color TEXT_MUTED   = new Color(0x64, 0x74, 0x8B);
+    private static final long serialVersionUID = 1L;
 
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel contentPanel = new JPanel(cardLayout);
-    private final JLabel lblPageTitle = new JLabel("Dashboard Utama");
-    private final Map<String, JButton> navButtons = new LinkedHashMap<>();
+    private final JLabel lblTitle = UiFactory.createLabel(" ", "h3", UiTheme.TEXT_DARK);
+    private final JLabel lblServerStatus = new JLabel();
+    private final SidebarPanel sidebar = new SidebarPanel(Session.hasAksesKas());
 
     public MainFrame() {
+        initializeUI();
+        setupEventHandlers();
+        loadInitialData();
+    }
+
+    private void initializeUI() {
         setTitle("SI-PEKA — Sistem Pengelolaan Kompetisi Esports & Kas");
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1200, 720);
-        setMinimumSize(new Dimension(960, 600));
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setSize(1280, 760);
+        setMinimumSize(new Dimension(1024, 640));
         setLocationRelativeTo(null);
-        setLayout(new MigLayout("fill, insets 0, gap 0", "[240!][grow]", "[grow]"));
+        setLayout(new MigLayout("fill, insets 0, gap 0", "[240!][grow,fill]", "[grow,fill]"));
+        add(sidebar);
+        add(buildRightArea());
+    }
 
-        // 1. SIDEBAR KIRI
-        JPanel sidebar = new JPanel(new MigLayout("wrap 1, fillx, insets 20 16 20 16, gapy 6", "[grow]", "[][][grow][]"));
-        sidebar.setBackground(SIDEBAR_BG);
+    private void setupEventHandlers() {
+        sidebar.setOnMenuSelected(this::showMenu);
+        sidebar.setOnLogout(this::logout);
+    }
 
-        // Brand Header
-        JPanel brandPanel = new JPanel(new MigLayout("wrap 1, insets 0 4 16 4, gapy 2"));
-        brandPanel.setOpaque(false);
-        JLabel lblLogo = new JLabel("SI-PEKA");
-        lblLogo.setFont(new Font("Segoe UI", Font.BOLD, 22));
-        lblLogo.setForeground(Color.WHITE);
-        JLabel lblSub = new JLabel("Esports & Kas Manager");
-        lblSub.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        lblSub.setForeground(new Color(0x60, 0xA5, 0xFA));
-        brandPanel.add(lblLogo);
-        brandPanel.add(lblSub);
-        sidebar.add(brandPanel, "growx");
+    private void loadInitialData() {
+        showMenu(AppMenu.DASHBOARD);
+        updateServerStatus();
+    }
 
-        // Menu Navigasi
-        JPanel menuPanel = new JPanel(new MigLayout("wrap 1, fillx, insets 0, gapy 6", "[grow]"));
-        menuPanel.setOpaque(false);
+    private JPanel buildRightArea() {
+        JPanel right = new JPanel(new MigLayout("fill, wrap 1, insets 0, gap 0", "[grow,fill]", "[60!][grow,fill]"));
+        right.setBackground(UiTheme.BG_LIGHT);
+        contentPanel.setOpaque(false);
+        registerModules();
+        right.add(buildHeader());
+        right.add(contentPanel);
+        return right;
+    }
 
-        addNavButton(menuPanel, "DASHBOARD", "Dashboard Utama", "Dashboard");
-        addNavButton(menuPanel, "USER", "1. Manajemen User", "1. Manajemen User");
-        addNavButton(menuPanel, "MASTER", "2. Master Data", "2. Master Data");
-        addNavButton(menuPanel, "KOMPETISI", "3. Kompetisi", "3. Kompetisi");
-        addNavButton(menuPanel, "PENGATURAN", "4. Pengaturan", "4. Pengaturan");
+    private JPanel buildHeader() {
+        JPanel header = new JPanel(new MigLayout("fill, insets 0 24 0 24", "[grow][]", "[center]"));
+        header.setBackground(Color.WHITE);
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER));
+        lblServerStatus.putClientProperty("FlatLaf.styleClass", "medium");
+        header.add(lblTitle);
+        header.add(lblServerStatus);
+        return header;
+    }
+
+    /**
+     * Pemanggilan panel tiap PIC (cukup 1 baris per modul).
+     */
+    private void registerModules() {
+        registerModule(AppMenu.DASHBOARD, new DashboardPanel());
+        registerModule(AppMenu.USER, new UserManagementPanel());
+        registerModule(AppMenu.MASTER, new MasterDataPanel());
+        registerModule(AppMenu.KOMPETISI, new KompetisiPanel());
+        registerModule(AppMenu.PENGATURAN, new PengaturanPanel());
         if (Session.hasAksesKas()) {
-            addNavButton(menuPanel, "KAS", "5. Transaksi & Kas", "5. Transaksi & Kas");
+            // Panel kas tidak dibuat sama sekali untuk role tanpa akses kas
+            registerModule(AppMenu.KAS, new ModulePlaceholderPanel("5. Transaksi & Kas", "Muhammad Azka Syamil Jundulloh"));
         }
+<<<<<<< HEAD
         addNavButton(menuPanel, "REPORT", "6. Report (Laporan)", "6. Report (Laporan)");
 
         sidebar.add(menuPanel, "growx");
@@ -122,38 +151,25 @@ public class MainFrame extends JFrame {
 
         // Set menu awal aktif ke Dashboard
         setActiveNav("DASHBOARD", "Dashboard Utama");
+=======
+        registerModule(AppMenu.REPORT, new ModulePlaceholderPanel("6. Report (Laporan)", "Muhammad Azka Syamil Jundulloh"));
+>>>>>>> 10d0511812ebdea45554c067490898ac8edcb145
     }
 
-    private void addNavButton(JPanel parent, String key, String pageTitle, String label) {
-        JButton btn = new JButton(label);
-        btn.setHorizontalAlignment(SwingConstants.LEFT);
-        btn.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setFocusPainted(false);
-        btn.setBorderPainted(false);
-        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 10; margin: 10,14,10,14");
-        btn.addActionListener(e -> setActiveNav(key, pageTitle));
-        navButtons.put(key, btn);
-        parent.add(btn, "growx");
+    private void registerModule(AppMenu menu, JComponent panel) {
+        contentPanel.add(panel, menu.name());
     }
 
-    private void setActiveNav(String activeKey, String pageTitle) {
-        for (Map.Entry<String, JButton> entry : navButtons.entrySet()) {
-            JButton b = entry.getValue();
-            if (entry.getKey().equals(activeKey)) {
-                b.setBackground(ACCENT_BLUE);
-                b.setForeground(Color.WHITE);
-                b.setFont(new Font("Segoe UI", Font.BOLD, 13));
-            } else {
-                b.setBackground(SIDEBAR_BG);
-                b.setForeground(SIDEBAR_TEXT);
-                b.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-            }
+    private void showMenu(AppMenu menu) {
+        if (!menu.isAllowed(Session.hasAksesKas()) || !sidebar.isMenuVisible(menu)) {
+            return;
         }
-        lblPageTitle.setText(pageTitle);
-        cardLayout.show(contentPanel, activeKey);
+        sidebar.setActiveMenu(menu);
+        lblTitle.setText(menu.getTitle());
+        cardLayout.show(contentPanel, menu.name());
     }
 
+<<<<<<< HEAD
     private JPanel createDashboardPanel() {
         JPanel dash = new JPanel(new MigLayout("fillx, insets 24, gapy 20", "[grow]", "[][][grow]"));
         dash.setBackground(CONTENT_BG);
@@ -182,94 +198,25 @@ public class MainFrame extends JFrame {
         cards.add(createKpiCard("Pertandingan", "12 Match", "Regular Season (BO3)", new Color(0x7C, 0x3A, 0xED)));
         if (Session.hasAksesKas()) {
             cards.add(createKpiCard("Saldo Kas Internal", "Rp 2.994.950", "Khusus Panitia", new Color(0x05, 0x96, 0x69)));
+=======
+    private void updateServerStatus() {
+        if (Session.isOfflineMode()) {
+            lblServerStatus.setText("● Mode Offline (Data Sampel)");
+            lblServerStatus.setForeground(UiTheme.WARNING);
+>>>>>>> 10d0511812ebdea45554c067490898ac8edcb145
         } else {
-            cards.add(createKpiCard("Fase Aktif", "Liga S1", "Top 4 Lolos Playoffs", new Color(0x05, 0x96, 0x69)));
+            lblServerStatus.setText("● Online: " + ApiClient.getInstance().getBaseUrl());
+            lblServerStatus.setForeground(UiTheme.SUCCESS);
         }
-        dash.add(cards, "growx, wrap");
-
-        // Tabel Jadwal Pertandingan Terbaru (Data Sampel)
-        JPanel tableCard = new JPanel(new MigLayout("fill, insets 18 20 18 20, gapy 12", "[grow]", "[][grow]"));
-        tableCard.setBackground(CARD_BG);
-        tableCard.putClientProperty(FlatClientProperties.STYLE, "arc: 16");
-
-        JLabel lblTblTitle = new JLabel("Jadwal & Hasil Pertandingan Terbaru");
-        lblTblTitle.setFont(new Font("Segoe UI", Font.BOLD, 15));
-        lblTblTitle.setForeground(TEXT_DARK);
-        tableCard.add(lblTblTitle, "wrap");
-
-        String[] cols = {"Kode Match", "Turnamen", "Babak", "Tim A", "Skor", "Tim B", "Status"};
-        Object[][] rows = {
-            {"ML-W1-01", "Polindra Esports League S1", "Regular Season W1", "Polindra Wolves", "2 - 1", "Indramayu Cyber", "SELESAI"},
-            {"ML-W1-02", "Polindra Esports League S1", "Regular Season W1", "TI Storm", "1 - 1", "Delta Squad", "LIVE"},
-            {"VAL-QF-01", "Polindra Valorant Cup 2026", "Quarter Final", "Phantom Five", "0 - 0", "Vanguard ID", "TERJADWAL"}
-        };
-        JTable table = new JTable(new DefaultTableModel(rows, cols) {
-            @Override public boolean isCellEditable(int row, int column) { return false; }
-        });
-        table.setRowHeight(32);
-        table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        table.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
-        table.setShowHorizontalLines(true);
-        table.setGridColor(new Color(0xE2, 0xE8, 0xF0));
-
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(new Color(0xE2, 0xE8, 0xF0)));
-        tableCard.add(scroll, "grow");
-
-        dash.add(tableCard, "grow");
-        return dash;
     }
 
-    private JPanel createKpiCard(String title, String value, String sub, Color accent) {
-        JPanel card = new JPanel(new MigLayout("wrap 1, fillx, insets 16 18 16 18, gapy 4"));
-        card.setBackground(CARD_BG);
-        card.putClientProperty(FlatClientProperties.STYLE, "arc: 14");
-        card.setBorder(BorderFactory.createMatteBorder(0, 4, 0, 0, accent));
-
-        JLabel lblTitle = new JLabel(title);
-        lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        lblTitle.setForeground(TEXT_MUTED);
-
-        JLabel lblVal = new JLabel(value);
-        lblVal.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        lblVal.setForeground(TEXT_DARK);
-
-        JLabel lblSub = new JLabel(sub);
-        lblSub.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        lblSub.setForeground(accent);
-
-        card.add(lblTitle);
-        card.add(lblVal);
-        card.add(lblSub);
-        return card;
-    }
-
-    private JPanel createPlaceholder(String title, String subtitle) {
-        JPanel p = new JPanel(new MigLayout("fill, insets 24"));
-        p.setBackground(CONTENT_BG);
-
-        JPanel box = new JPanel(new MigLayout("wrap 1, insets 30 40 30 40, gapy 8", "[center]"));
-        box.setBackground(CARD_BG);
-        box.putClientProperty(FlatClientProperties.STYLE, "arc: 16");
-
-        JLabel lbl = new JLabel(title);
-        lbl.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        lbl.setForeground(TEXT_DARK);
-
-        JLabel lblSub = new JLabel(subtitle);
-        lblSub.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        lblSub.setForeground(TEXT_MUTED);
-
-        box.add(lbl);
-        box.add(lblSub);
-        p.add(box, "align center");
-        return p;
-    }
-
-    public static void main(String[] args) {
-        FlatLightLaf.setup();
-        UIManager.put("Button.arc", 10);
-        UIManager.put("Component.arc", 10);
-        SwingUtilities.invokeLater(() -> new MainFrame().setVisible(true));
+    private void logout() {
+        int choice = JOptionPane.showConfirmDialog(this, "Keluar dari akun " + Session.getUsername() + "?",
+                "Konfirmasi Logout", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (choice == JOptionPane.YES_OPTION) {
+            Session.clear();
+            dispose();
+            new LoginFrame().setVisible(true);
+        }
     }
 }
