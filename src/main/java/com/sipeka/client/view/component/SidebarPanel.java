@@ -62,8 +62,8 @@ public class SidebarPanel extends JPanel {
         JPanel menus = new JPanel(new MigLayout("wrap 1, insets 0, gapy 4", COLUMN_CONSTRAINTS));
         menus.setOpaque(false);
         for (AppMenu menu : AppMenu.values()) {
-            if (!menu.isAllowed(aksesKas)) {
-                continue; // Menu Transaksi & Kas disembunyikan bila akses_kas = FALSE
+            if (!menu.isAllowed(Session.getRole(), aksesKas)) {
+                continue; // Sembunyikan menu yang tidak sesuai role / akses_kas
             }
             JButton button = new JButton(menu.getLabel());
             styleMenuButton(button);

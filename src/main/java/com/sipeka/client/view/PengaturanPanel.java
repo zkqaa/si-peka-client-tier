@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.sipeka.client.api.ApiClient;
 import com.sipeka.client.api.ApiException;
+import com.sipeka.client.api.JsonHelper;
 import com.sipeka.client.util.ErrorHandler;
 import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.view.component.ReadOnlyTableModel;
@@ -86,6 +87,10 @@ public class PengaturanPanel extends JPanel {
         });
     }
 
+    public void reload() {
+        loadInitialData();
+    }
+
     private void loadInitialData() {
         btnRefresh.setEnabled(false);
         lblStatus.setText("Memuat pengaturan turnamen secara asynchronous (SwingWorker)...");
@@ -101,6 +106,8 @@ public class PengaturanPanel extends JPanel {
                 },
                 error -> {
                     btnRefresh.setEnabled(true);
+                    System.err.println("[PengaturanPanel] Gagal memuat pengaturan dari API: " + error.getMessage());
+                    error.printStackTrace();
                     if (ErrorHandler.canUseSampleData(error)) {
                         sampleMode = true;
                         applyRows(sampleEntries());
@@ -234,6 +241,8 @@ public class PengaturanPanel extends JPanel {
                 },
                 error -> {
                     btnSimpan.setEnabled(true);
+                    System.err.println("[PengaturanPanel] Gagal menyimpan pengaturan #" + entry.id + ": " + error.getMessage());
+                    error.printStackTrace();
                     boolean offlineOk = sampleMode ? ErrorHandler.canUseSampleData(error) : ErrorHandler.isServiceUnavailable(error);
                     if (offlineOk) {
                         sampleMode = true;
@@ -270,25 +279,23 @@ public class PengaturanPanel extends JPanel {
     }
 
     private List<PengaturanEntry> fetchFromApi() throws IOException, ApiException {
-        JsonArray arr = ApiClient.getInstance().get("/pengaturan").getAsJsonArray();
+        JsonArray arr = JsonHelper.asArray(ApiClient.getInstance().get("/pengaturan"));
         List<PengaturanEntry> list = new ArrayList<>();
         for (JsonElement el : arr) {
             JsonObject o = el.getAsJsonObject();
-            String game = o.has("singkatan_game") && !o.get("singkatan_game").isJsonNull()
-                    ? o.get("singkatan_game").getAsString() : "-";
             list.add(new PengaturanEntry(
-                    o.get("id").getAsInt(),
-                    o.get("id_game").getAsInt(),
-                    game,
-                    o.get("nama_turnamen").getAsString(),
-                    o.get("poin_menang").getAsInt(),
-                    o.get("poin_seri").getAsInt(),
-                    o.get("poin_kalah").getAsInt(),
-                    o.get("bo_liga").getAsInt(),
-                    o.get("bo_playoff").getAsInt(),
-                    o.get("top_lolos_playoff").getAsInt(),
-                    o.get("ws_host").getAsString(),
-                    o.get("ws_port").getAsInt()
+                    JsonHelper.intVal(o, "id"),
+                    JsonHelper.intVal(o, "id_game"),
+                    JsonHelper.str(o, "singkatan_game"),
+                    JsonHelper.str(o, "nama_turnamen"),
+                    JsonHelper.intVal(o, "poin_menang"),
+                    JsonHelper.intVal(o, "poin_seri"),
+                    JsonHelper.intVal(o, "poin_kalah"),
+                    JsonHelper.intVal(o, "bo_liga", 3),
+                    JsonHelper.intVal(o, "bo_playoff", 5),
+                    JsonHelper.intVal(o, "top_lolos_playoff", 4),
+                    JsonHelper.str(o, "ws_host", "127.0.0.1"),
+                    JsonHelper.intVal(o, "ws_port", 3000)
             ));
         }
         return list;

@@ -9,7 +9,7 @@ public class Pemain implements Identifiable {
     public static final String STATUS_INTI = "INTI";
     public static final String STATUS_CADANGAN = "CADANGAN";
 
-    @SerializedName("id_pemain")
+    @SerializedName(value = "id_pemain", alternate = {"id"})
     private int id;
 
     @SerializedName("id_tim")

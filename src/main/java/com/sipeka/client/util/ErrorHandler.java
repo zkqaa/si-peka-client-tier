@@ -34,13 +34,12 @@ public final class ErrorHandler {
         return false;
     }
 
-    /** Sama seperti {@link #isServiceUnavailable}, ditambah endpoint yang belum dibuat (HTTP 404). */
+    /**
+     * Mode offline/sampel hanya dipakai jika server API benar-benar tidak dapat dijangkau
+     * (mis. ConnectException / timeout / 502-504), bukan saat endpoint mengembalikan 404 atau error lain.
+     */
     public static boolean canUseSampleData(Throwable error) {
-        if (isServiceUnavailable(error)) {
-            return true;
-        }
-        return error instanceof ApiException apiError
-                && apiError.getStatusCode() == HttpURLConnection.HTTP_NOT_FOUND;
+        return isServiceUnavailable(error);
     }
 
     public static String describe(Throwable error) {

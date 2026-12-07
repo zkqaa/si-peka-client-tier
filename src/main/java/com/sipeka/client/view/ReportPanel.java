@@ -1,5 +1,13 @@
 package com.sipeka.client.view;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.sipeka.client.api.ApiClient;
+import com.sipeka.client.api.JsonHelper;
+import com.sipeka.client.util.ErrorHandler;
+import com.sipeka.client.util.Session;
+import com.sipeka.client.worker.ApiWorker;
 import net.miginfocom.swing.MigLayout;
 
 import javax.swing.*;
@@ -7,6 +15,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableModel;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -16,56 +25,72 @@ import static com.sipeka.client.view.UiKit.*;
 /**
  * Modul 6 — Report / Laporan (PIC: Azka).
  * <ol>
- *   <li>Laporan Arus Kas — rekap kas per periode (khusus Bendahara &amp; Admin)</li>
+ *   <li>Laporan Arus Kas — rekap kas per periode (khusus akses_kas = TRUE)</li>
  *   <li>Laporan Kompetisi — klasemen akhir &amp; status kelolosan playoffs</li>
  * </ol>
- * Saat ini memakai data sampel; ekspor PDF (OpenPDF) disiapkan untuk Tahap 7.
  */
 public class ReportPanel extends JPanel {
 
     private static final String T_MLBB = "Polindra Esports League S1 (MLBB)";
     private static final String T_VALORANT = "Polindra Valorant Cup 2026";
-    private static final int POIN_MENANG = 3;
+    private static final int POIN_MENANG = 1;
     private static final int SLOT_PLAYOFFS = 4;
 
-    /** {nama tim, singkatan, menang, kalah, game menang, game kalah} — liga round-robin BO3. */
+    /** {nama tim, singkatan, menang, kalah, game menang, game kalah} — data sampel offline. */
     private static final Object[][] KLASEMEN_MLBB = {
-        {"Polindra Phoenix", "PLX", 7, 0, 14, 2},
-        {"Indramayu Garuda", "IDG", 5, 2, 11, 6},
-        {"Polindra Wolves",  "PLW", 5, 2, 11, 5},
-        {"TI Storm",         "TIS", 4, 3, 10, 8},
-        {"Cyber Pantura",    "CYP", 3, 4,  8, 9},
-        {"Delta Squad",      "DLT", 2, 5,  6, 11},
-        {"Indramayu Cyber",  "IDC", 1, 6,  3, 12},
-        {"Cimanuk Esports",  "CMK", 1, 6,  3, 13}
+        {"Polindra Phoenix", "PLX", 3, 0, 6, 1},
+        {"Indramayu Garuda", "IDG", 1, 1, 2, 2},
+        {"Cyber Pantura",    "CYP", 1, 1, 3, 3},
+        {"Bima Sakti Squad", "BSS", 1, 1, 2, 3},
+        {"Cantigi Knight",   "CTK", 0, 1, 1, 2},
+        {"Cimanuk Esports",  "CMK", 0, 2, 1, 4}
     };
 
     private static final Object[][] KLASEMEN_VALORANT = {
-        {"Phantom Five",       "PH5", 5, 0, 10, 1},
-        {"Vanguard ID",        "VGD", 4, 1,  9, 4},
-        {"Radiant Polindra",   "RDP", 3, 2,  7, 5},
-        {"Spike Rush TI",      "SRT", 2, 3,  6, 7},
-        {"Ascend Squad",       "ASC", 1, 4,  3, 8},
-        {"Headshot Indramayu", "HSI", 0, 5,  0, 10}
+        {"Polindra Valorant", "PLV", 2, 0, 4, 1},
+        {"Phantom Five",      "PH5", 1, 1, 2, 2},
+        {"Vanguard ID",       "VGD", 0, 2, 1, 4}
     };
 
     private final JLabel lblMasuk = statValue(), lblAdmin = statValue(), lblKeluar = statValue(), lblBersih = statValue();
     private final JLabel lblJmlTim = statValue(), lblJmlMatch = statValue(), lblJmlGame = statValue(), lblPemuncak = statValue();
+
+    private DefaultTableModel arusKasModel;
+    private JTable arusKasTable;
+    private JComboBox<String> cbKategoriArus;
 
     private final DefaultTableModel klasemenModel = model(
         new String[]{"Peringkat", "Nama Tim", "Singkatan", "Main", "Menang", "Kalah",
             "Game Menang", "Game Kalah", "Selisih Game", "Poin", "Status Fase"},
         new Class<?>[]{Integer.class, String.class, String.class, Integer.class, Integer.class, Integer.class,
             Integer.class, Integer.class, Integer.class, Integer.class, String.class});
+    private final JComboBox<String> cbTurnamen = new JComboBox<>(new String[]{T_MLBB, T_VALORANT});
+
+    private final List<JsonObject> apiKlasemenCache = new ArrayList<>();
+    private final List<JsonObject> apiMatchCache = new ArrayList<>();
+    private boolean hasApiKompetisi;
 
     public ReportPanel() {
         setLayout(new MigLayout("fill, insets 20", "[grow]", "[grow]"));
         setBackground(CONTENT_BG);
 
         JTabbedPane tabs = UiKit.tabs();
-        tabs.addTab("Laporan Arus Kas", createArusKasTab());
+        if (Session.hasAksesKas()) {
+            tabs.addTab("Laporan Arus Kas", createArusKasTab());
+        }
         tabs.addTab("Laporan Kompetisi", createKompetisiTab());
         add(tabs, "grow");
+
+        if (!Session.isOfflineMode()) {
+            reload();
+        }
+    }
+
+    public void reload() {
+        if (Session.hasAksesKas() && arusKasModel != null) {
+            loadArusKasFromApi();
+        }
+        loadKompetisiFromApi();
     }
 
     // =====================================================================
@@ -74,37 +99,31 @@ public class ReportPanel extends JPanel {
     private JPanel createArusKasTab() {
         JPanel wrap = tabWrapper("[][][grow]");
 
-        DefaultTableModel m = model(
+        arusKasModel = model(
             new String[]{"Tanggal & Waktu", "No. Transaksi", "Kategori", "Jenis", "Metode",
                 "Kas Masuk", "Biaya Admin", "Kas Keluar", "Nominal Bersih", "Saldo Berjalan"},
             new Class<?>[]{String.class, String.class, String.class, String.class, String.class,
                 Long.class, Long.class, Long.class, Long.class, Long.class});
 
         Set<String> kategoriSet = new LinkedHashSet<>();
-        long saldo = 0;
-        for (Object[] t : KasPanel.sampleTransaksi()) {
-            long masuk = (Long) t[6], keluar = (Long) t[7], admin = (Long) t[8], bersih = (Long) t[9];
-            saldo += bersih;
-            m.addRow(new Object[]{t[2], t[1], t[3], masuk > 0 ? "MASUK" : "KELUAR", t[4],
-                masuk, admin, keluar, bersih, saldo});
-            kategoriSet.add((String) t[3]);
+        if (Session.isOfflineMode()) {
+            populateArusKasSample(kategoriSet);
         }
 
-        JTable table = table(m);
-        render(table, centerRenderer(), 0);
-        render(table, badgeRenderer(), 3);
-        render(table, rupiahRenderer(false), 5, 6, 7);
-        render(table, rupiahRenderer(true), 8, 9);
-        widths(table, 125, 150, 145, 85, 125, 105, 95, 100, 115, 120);
+        arusKasTable = table(arusKasModel);
+        render(arusKasTable, centerRenderer(), 0);
+        render(arusKasTable, badgeRenderer(), 3);
+        render(arusKasTable, rupiahRenderer(false), 5, 6, 7);
+        render(arusKasTable, rupiahRenderer(true), 8, 9);
+        widths(arusKasTable, 125, 150, 145, 85, 125, 105, 95, 100, 115, 120);
 
-        // --- Filter periode, jenis, kategori ---
         JTextField txtAwal = field("2026-11-01", "yyyy-MM-dd");
         JTextField txtAkhir = field("2026-12-31", "yyyy-MM-dd");
         JComboBox<String> cbJenis = new JComboBox<>(new String[]{"Semua", "MASUK", "KELUAR"});
         List<String> kategoriItems = new ArrayList<>();
         kategoriItems.add("Semua Kategori");
         kategoriItems.addAll(kategoriSet);
-        JComboBox<String> cbKategori = new JComboBox<>(kategoriItems.toArray(new String[0]));
+        cbKategoriArus = new JComboBox<>(kategoriItems.toArray(new String[0]));
         JButton btnTerapkan = button("Terapkan Filter", BLUE);
         JButton btnReset = button("Reset", null);
 
@@ -117,7 +136,7 @@ public class ReportPanel extends JPanel {
         filter.add(new JLabel("Jenis:"));
         filter.add(cbJenis, "growx");
         filter.add(new JLabel("Kategori:"));
-        filter.add(cbKategori, "growx");
+        filter.add(cbKategoriArus, "growx");
         filter.add(btnTerapkan);
         filter.add(btnReset);
 
@@ -128,8 +147,8 @@ public class ReportPanel extends JPanel {
                 return;
             }
             String jenis = (String) cbJenis.getSelectedItem();
-            String kategori = cbKategori.getSelectedIndex() <= 0 ? null : (String) cbKategori.getSelectedItem();
-            table.putClientProperty(EXTRA_FILTER, new RowFilter<TableModel, Integer>() {
+            String kategori = cbKategoriArus.getSelectedIndex() <= 0 ? null : (String) cbKategoriArus.getSelectedItem();
+            arusKasTable.putClientProperty(EXTRA_FILTER, new RowFilter<TableModel, Integer>() {
                 @Override
                 public boolean include(Entry<? extends TableModel, ? extends Integer> e) {
                     String tgl = ((String) e.getValue(0)).substring(0, 10);
@@ -138,35 +157,108 @@ public class ReportPanel extends JPanel {
                         && (kategori == null || kategori.equals(e.getValue(2)));
                 }
             });
-            refilter(table);
+            refilter(arusKasTable);
         };
         btnTerapkan.addActionListener(e -> terapkan.run());
         btnReset.addActionListener(e -> {
             txtAwal.setText("2026-11-01");
             txtAkhir.setText("2026-12-31");
             cbJenis.setSelectedIndex(0);
-            cbKategori.setSelectedIndex(0);
+            cbKategoriArus.setSelectedIndex(0);
             terapkan.run();
         });
 
-        // --- Kartu ringkasan (dihitung dari baris yang sedang tampil) ---
         JPanel summary = transparent("fillx, insets 0, gapx 14", "[grow,fill][grow,fill][grow,fill][grow,fill]", "[]");
         summary.add(statCard("Total Kas Masuk (Kotor)", lblMasuk, "Sesuai filter periode", GREEN));
         summary.add(statCard("Total Biaya Admin", lblAdmin, "Potongan metode pembayaran", AMBER));
         summary.add(statCard("Total Kas Keluar", lblKeluar, "Operasional & hadiah", RED));
         summary.add(statCard("Arus Kas Bersih", lblBersih, "Masuk − Admin − Keluar", BLUE));
-        table.getRowSorter().addRowSorterListener(e -> refreshArusSummary(table));
-        refreshArusSummary(table);
+        arusKasTable.getRowSorter().addRowSorterListener(e -> refreshArusSummary(arusKasTable));
+        refreshArusSummary(arusKasTable);
 
         JButton btnPdf = button("Ekspor PDF", RED);
         btnPdf.addActionListener(e -> JOptionPane.showMessageDialog(this,
-            "Ekspor PDF Laporan Arus Kas (OpenPDF) disiapkan untuk Tahap 7.", "Ekspor PDF", JOptionPane.INFORMATION_MESSAGE));
+            "Ekspor PDF Laporan Arus Kas disiapkan untuk tahap rilis.", "Ekspor PDF", JOptionPane.INFORMATION_MESSAGE));
 
         wrap.add(filter, "growx, wrap");
         wrap.add(summary, "growx, wrap");
         wrap.add(tableCard("Rekapitulasi Arus Kas Panitia",
-            "Khusus Bendahara & Admin • Saldo berjalan dihitung kronologis dari seluruh transaksi", table, btnPdf), "grow");
+            "Khusus Bendahara & Admin • Saldo berjalan dihitung kronologis dari seluruh transaksi", arusKasTable, btnPdf), "grow");
         return wrap;
+    }
+
+    private void loadArusKasFromApi() {
+        ApiWorker.run(() -> JsonHelper.asObject(ApiClient.getInstance().get("/report/arus-kas")),
+                data -> {
+                    JsonArray items = JsonHelper.arrayProp(data, "items");
+                    List<JsonObject> chronological = new ArrayList<>();
+                    for (JsonElement el : items) {
+                        chronological.add(el.getAsJsonObject());
+                    }
+                    Collections.reverse(chronological);
+
+                    Set<String> kategoriSet = new LinkedHashSet<>();
+                    arusKasModel.setRowCount(0);
+                    long saldo = 0;
+                    for (JsonObject o : chronological) {
+                        long masuk = Math.round(JsonHelper.doubleVal(o, "kas_masuk"));
+                        long admin = Math.round(JsonHelper.doubleVal(o, "biaya_admin"));
+                        long keluar = Math.round(JsonHelper.doubleVal(o, "kas_keluar"));
+                        long bersih = Math.round(JsonHelper.doubleVal(o, "nominal_bersih"));
+                        saldo += bersih;
+                        String kategori = JsonHelper.str(o, "nama_kategori");
+                        kategoriSet.add(kategori);
+                        arusKasModel.addRow(new Object[]{
+                                JsonHelper.str(o, "tanggal") + " " + JsonHelper.str(o, "waktu"),
+                                JsonHelper.str(o, "no_transaksi"),
+                                kategori,
+                                JsonHelper.str(o, "jenis"),
+                                JsonHelper.str(o, "metode_pembayaran"),
+                                masuk, admin, keluar, bersih, saldo
+                        });
+                    }
+                    updateKategoriFilter(kategoriSet);
+                    refreshArusSummary(arusKasTable);
+                },
+                error -> {
+                    System.err.println("[ReportPanel] Gagal memuat laporan arus kas dari API: " + error.getMessage());
+                    error.printStackTrace();
+                    if (ErrorHandler.canUseSampleData(error)) {
+                        if (arusKasModel.getRowCount() == 0) {
+                            Set<String> kategoriSet = new LinkedHashSet<>();
+                            populateArusKasSample(kategoriSet);
+                            updateKategoriFilter(kategoriSet);
+                            refreshArusSummary(arusKasTable);
+                        }
+                    } else {
+                        JOptionPane.showMessageDialog(this, ErrorHandler.describe(error),
+                                "Gagal Memuat Laporan Arus Kas", JOptionPane.ERROR_MESSAGE);
+                    }
+                });
+    }
+
+    private void populateArusKasSample(Set<String> kategoriSet) {
+        arusKasModel.setRowCount(0);
+        long saldo = 0;
+        for (Object[] t : KasPanel.sampleTransaksi()) {
+            long masuk = (Long) t[6], keluar = (Long) t[7], admin = (Long) t[8], bersih = (Long) t[9];
+            saldo += bersih;
+            arusKasModel.addRow(new Object[]{t[2], t[1], t[3], masuk > 0 ? "MASUK" : "KELUAR", t[4],
+                masuk, admin, keluar, bersih, saldo});
+            kategoriSet.add((String) t[3]);
+        }
+    }
+
+    private void updateKategoriFilter(Set<String> kategoriSet) {
+        if (cbKategoriArus != null) {
+            Object prev = cbKategoriArus.getSelectedItem();
+            cbKategoriArus.removeAllItems();
+            cbKategoriArus.addItem("Semua Kategori");
+            kategoriSet.forEach(cbKategoriArus::addItem);
+            if (prev != null) {
+                cbKategoriArus.setSelectedItem(prev);
+            }
+        }
     }
 
     private void refreshArusSummary(JTable table) {
@@ -192,17 +284,15 @@ public class ReportPanel extends JPanel {
     private JPanel createKompetisiTab() {
         JPanel wrap = tabWrapper("[][][grow]");
 
-        JComboBox<String> cbTurnamen = new JComboBox<>(new String[]{T_MLBB, T_VALORANT});
         JPanel filter = card("fillx, insets 14 18 14 18, gapx 10", "[][260!]16[grow]", "[]");
         filter.add(new JLabel("Turnamen:"));
         filter.add(cbTurnamen, "growx");
-        filter.add(label("Format: Liga Round-Robin BO3  •  Menang = " + POIN_MENANG + " poin, Kalah = 0  •  Top "
-            + SLOT_PLAYOFFS + " lolos Playoffs", Font.PLAIN, 12, TEXT_MUTED));
+        filter.add(label("Format: Liga & Playoffs • Top " + SLOT_PLAYOFFS + " lolos Playoffs", Font.PLAIN, 12, TEXT_MUTED));
 
         JPanel stats = transparent("fillx, insets 0, gapx 14", "[grow,fill][grow,fill][grow,fill][grow,fill]", "[]");
-        stats.add(statCard("Jumlah Tim", lblJmlTim, "Tim lunas & terverifikasi", BLUE));
-        stats.add(statCard("Total Pertandingan", lblJmlMatch, "Regular season selesai", PURPLE));
-        stats.add(statCard("Total Game Dimainkan", lblJmlGame, "Akumulasi seri BO3", AMBER));
+        stats.add(statCard("Jumlah Tim", lblJmlTim, "Tim pada klasemen", BLUE));
+        stats.add(statCard("Total Pertandingan", lblJmlMatch, "Match tercatat", PURPLE));
+        stats.add(statCard("Total Game Dimainkan", lblJmlGame, "Akumulasi game", AMBER));
         stats.add(statCard("Pemuncak Klasemen", lblPemuncak, "Unggulan #1 Playoffs", GREEN));
 
         JTable table = table(klasemenModel);
@@ -216,11 +306,13 @@ public class ReportPanel extends JPanel {
 
         cbTurnamen.addActionListener(e -> loadKlasemen((String) cbTurnamen.getSelectedItem()));
         lblPemuncak.setFont(lblPemuncak.getFont().deriveFont(18f));
-        loadKlasemen(T_MLBB);
+        if (Session.isOfflineMode()) {
+            loadKlasemen(T_MLBB);
+        }
 
         JButton btnPdf = button("Ekspor PDF", BLUE);
         btnPdf.addActionListener(e -> JOptionPane.showMessageDialog(this,
-            "Ekspor PDF Laporan Kompetisi \"" + cbTurnamen.getSelectedItem() + "\" (OpenPDF) disiapkan untuk Tahap 7.",
+            "Ekspor PDF Laporan Kompetisi \"" + cbTurnamen.getSelectedItem() + "\" disiapkan untuk tahap rilis.",
             "Ekspor PDF", JOptionPane.INFORMATION_MESSAGE));
 
         wrap.add(filter, "growx, wrap");
@@ -230,8 +322,97 @@ public class ReportPanel extends JPanel {
         return wrap;
     }
 
-    /** Hitung main, selisih game, poin, peringkat &amp; status dari data mentah klasemen. */
+    private void loadKompetisiFromApi() {
+        ApiWorker.run(() -> JsonHelper.asObject(ApiClient.getInstance().get("/report/kompetisi")),
+                data -> {
+                    apiKlasemenCache.clear();
+                    for (JsonElement el : JsonHelper.arrayProp(data, "klasemen")) {
+                        apiKlasemenCache.add(el.getAsJsonObject());
+                    }
+                    apiMatchCache.clear();
+                    for (JsonElement el : JsonHelper.arrayProp(data, "pertandingan")) {
+                        apiMatchCache.add(el.getAsJsonObject());
+                    }
+                    hasApiKompetisi = true;
+                    Set<String> names = new LinkedHashSet<>();
+                    for (JsonObject o : apiKlasemenCache) {
+                        names.add(JsonHelper.str(o, "nama_turnamen"));
+                    }
+                    for (JsonObject o : apiMatchCache) {
+                        names.add(JsonHelper.str(o, "nama_turnamen"));
+                    }
+                    if (!names.isEmpty()) {
+                        Object prev = cbTurnamen.getSelectedItem();
+                        cbTurnamen.removeAllItems();
+                        names.forEach(cbTurnamen::addItem);
+                        if (prev != null && names.contains(prev.toString())) {
+                            cbTurnamen.setSelectedItem(prev);
+                        }
+                    }
+                    loadKlasemen((String) cbTurnamen.getSelectedItem());
+                },
+                error -> {
+                    System.err.println("[ReportPanel] Gagal memuat laporan kompetisi dari API: " + error.getMessage());
+                    error.printStackTrace();
+                    if (ErrorHandler.canUseSampleData(error)) {
+                        hasApiKompetisi = false;
+                        loadKlasemen((String) cbTurnamen.getSelectedItem());
+                    } else {
+                        JOptionPane.showMessageDialog(this, ErrorHandler.describe(error),
+                                "Gagal Memuat Laporan Kompetisi", JOptionPane.ERROR_MESSAGE);
+                    }
+                });
+    }
+
+    /** Hitung main, selisih game, poin, peringkat &amp; status dari data API atau sampel. */
     private void loadKlasemen(String turnamen) {
+        if (turnamen == null) {
+            return;
+        }
+        if (hasApiKompetisi) {
+            List<Object[]> rows = new ArrayList<>();
+            int topSlot = SLOT_PLAYOFFS;
+            for (JsonObject o : apiKlasemenCache) {
+                if (!turnamen.equals(JsonHelper.str(o, "nama_turnamen"))) {
+                    continue;
+                }
+                topSlot = JsonHelper.intVal(o, "top_lolos_playoff", SLOT_PLAYOFFS);
+                rows.add(new Object[]{
+                        0,
+                        JsonHelper.str(o, "nama_tim"),
+                        JsonHelper.str(o, "singkatan_tim"),
+                        JsonHelper.intVal(o, "main"),
+                        JsonHelper.intVal(o, "menang"),
+                        JsonHelper.intVal(o, "kalah"),
+                        JsonHelper.intVal(o, "game_win"),
+                        JsonHelper.intVal(o, "game_lose"),
+                        JsonHelper.intVal(o, "net_game_win"),
+                        JsonHelper.intVal(o, "poin"),
+                        ""
+                });
+            }
+            int matchCount = 0;
+            int gameCount = 0;
+            for (JsonObject m : apiMatchCache) {
+                if (turnamen.equals(JsonHelper.str(m, "nama_turnamen"))) {
+                    matchCount++;
+                    gameCount += JsonHelper.intVal(m, "skor_a") + JsonHelper.intVal(m, "skor_b");
+                }
+            }
+            klasemenModel.setRowCount(0);
+            for (int i = 0; i < rows.size(); i++) {
+                Object[] r = rows.get(i);
+                r[0] = i + 1;
+                r[10] = i < topSlot ? "LOLOS PLAYOFFS" : "ELIMINASI";
+                klasemenModel.addRow(r);
+            }
+            lblJmlTim.setText(rows.size() + " Tim");
+            lblJmlMatch.setText(matchCount + " Match");
+            lblJmlGame.setText(gameCount + " Game");
+            lblPemuncak.setText(rows.isEmpty() ? "-" : rows.get(0)[1] + " (" + rows.get(0)[9] + " poin)");
+            return;
+        }
+
         Object[][] src = T_VALORANT.equals(turnamen) ? KLASEMEN_VALORANT : KLASEMEN_MLBB;
         List<Object[]> rows = new ArrayList<>();
         int totalMatch = 0, totalGame = 0;

@@ -10,13 +10,13 @@ public class Tim implements Identifiable {
     public static final String STATUS_BELUM_LUNAS = "BELUM_LUNAS";
     public static final String STATUS_LUNAS = "LUNAS";
 
-    @SerializedName("id_tim")
+    @SerializedName(value = "id_tim", alternate = {"id"})
     private int id;
 
     @SerializedName("id_cabang")
     private int idCabang;
 
-    @SerializedName("nama_cabang")
+    @SerializedName(value = "nama_cabang", alternate = {"singkatan_cabang", "cabang_game"})
     private String namaCabang;
 
     @SerializedName("nama_tim")

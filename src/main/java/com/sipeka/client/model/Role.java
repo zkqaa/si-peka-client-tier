@@ -6,7 +6,7 @@ import com.google.gson.annotations.SerializedName;
  * Entitas tabel role.
  */
 public class Role implements Identifiable {
-    @SerializedName("id_role")
+    @SerializedName(value = "id_role", alternate = {"id"})
     private int id;
 
     @SerializedName("nama_role")

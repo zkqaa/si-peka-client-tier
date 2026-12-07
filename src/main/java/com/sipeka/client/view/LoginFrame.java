@@ -123,6 +123,8 @@ public class LoginFrame extends JFrame {
     private void handleLoginFailure(Exception error, String username, char[] password) {
         try {
             setLoading(false);
+            System.err.println("[LoginFrame] Login gagal (" + ApiClient.getInstance().getBaseUrl() + "): " + error.getMessage());
+            error.printStackTrace();
             if (isInvalidCredential(error)) {
                 showStatus("Username atau password salah.", UiTheme.DANGER);
                 txtPassword.selectAll();

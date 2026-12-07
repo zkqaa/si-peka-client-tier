@@ -1,8 +1,9 @@
 package com.sipeka.client.view;
 
+import java.util.Locale;
+
 /**
- * Daftar menu sidebar. Menu dengan requiresAksesKas = true hanya tampil
- * untuk role yang memiliki flag akses_kas = TRUE (Administrator & Bendahara).
+ * Daftar menu sidebar. Visibilitas menu disesuaikan dengan role login dan flag akses_kas.
  */
 public enum AppMenu {
     DASHBOARD("Dashboard", "Dashboard Utama", false),
@@ -25,6 +26,29 @@ public enum AppMenu {
 
     public boolean isAllowed(boolean aksesKas) {
         return !requiresAksesKas || aksesKas;
+    }
+
+    public boolean isAllowed(String role, boolean aksesKas) {
+        if (!isAllowed(aksesKas)) {
+            return false;
+        }
+        if (role == null || role.isBlank()) {
+            return true;
+        }
+        String r = role.trim().toLowerCase(Locale.ROOT);
+        if (r.contains("admin")) {
+            return true;
+        }
+        if (r.contains("bendahara")) {
+            return this == DASHBOARD || this == MASTER || this == KOMPETISI || this == KAS || this == REPORT;
+        }
+        if (r.contains("operator")) {
+            return this == DASHBOARD || this == MASTER || this == KOMPETISI || this == PENGATURAN || this == REPORT;
+        }
+        if (r.contains("peserta")) {
+            return this == DASHBOARD || this == KOMPETISI || this == REPORT;
+        }
+        return true;
     }
 
     // ===== Getter =====

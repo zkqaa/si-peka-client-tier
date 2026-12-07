@@ -7,7 +7,7 @@ import com.google.gson.annotations.SerializedName;
  * bernilai null = tidak diubah (Gson tidak menyerialisasi field null).
  */
 public class User implements Identifiable {
-    @SerializedName("id_user")
+    @SerializedName(value = "id_user", alternate = {"id"})
     private int id;
 
     @SerializedName("id_role")

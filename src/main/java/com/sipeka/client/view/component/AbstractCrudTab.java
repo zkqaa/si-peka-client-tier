@@ -142,6 +142,8 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
 
     private void onLoadFailure(Exception error) {
         setBusy(false, null);
+        System.err.println("[AbstractCrudTab] Gagal memuat " + service.getEndpoint() + ": " + error.getMessage());
+        error.printStackTrace();
         if (ErrorHandler.canUseSampleData(error)) {
             LOGGER.log(Level.INFO, "API belum aktif, memakai data sampel: {0}", error.getMessage());
             sampleMode = true;
@@ -220,6 +222,8 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
                 },
                 error -> {
                     setBusy(false, null);
+                    System.err.println("[AbstractCrudTab] Gagal mutasi " + service.getEndpoint() + ": " + error.getMessage());
+                    error.printStackTrace();
                     boolean useLocal = sampleMode
                             ? ErrorHandler.canUseSampleData(error)
                             : ErrorHandler.isServiceUnavailable(error);
@@ -239,6 +243,8 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
     /** Memuat data pendukung (combo box) dengan fallback data sampel. */
     protected <L> void loadLookup(ApiTask<List<L>> task, Supplier<List<L>> fallback, Consumer<List<L>> apply) {
         ApiWorker.run(task, apply, error -> {
+            System.err.println("[AbstractCrudTab] Gagal memuat lookup: " + error.getMessage());
+            error.printStackTrace();
             if (ErrorHandler.canUseSampleData(error)) {
                 apply.accept(fallback.get());
             } else {

@@ -1,16 +1,27 @@
 package com.sipeka.client.view;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.sipeka.client.api.ApiClient;
+import com.sipeka.client.api.ApiException;
+import com.sipeka.client.api.JsonHelper;
+import com.sipeka.client.util.ErrorHandler;
 import com.sipeka.client.util.Session;
+import com.sipeka.client.worker.ApiWorker;
 import net.miginfocom.swing.MigLayout;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.sipeka.client.view.UiKit.*;
 
@@ -19,27 +30,26 @@ import static com.sipeka.client.view.UiKit.*;
  * <p>
  * Berisi 4 sub-modul dalam tab:
  * <ol>
- *   <li>Metode Pembayaran — master metode + beban admin (%)</li>
- *   <li>Kategori Kas — master kategori pemasukan / pengeluaran</li>
- *   <li>Validasi Pembayaran — validasi bukti bayar registrasi tim (otomatis LUNAS + kas masuk)</li>
- *   <li>Kas Transaksi — buku kas panitia (kas masuk, kas keluar, biaya admin, nominal bersih)</li>
+ *   <li>Metode Pembayaran — master metode + beban admin (%) (/api/metode-pembayaran)</li>
+ *   <li>Kategori Kas — master kategori pemasukan / pengeluaran (/api/kategori-kas)</li>
+ *   <li>Validasi Pembayaran — validasi bukti bayar registrasi tim (/api/validasi-pembayaran)</li>
+ *   <li>Kas Transaksi — buku kas panitia (/api/kas)</li>
  * </ol>
- * Saat ini memakai data sampel (offline). Pada tahap integrasi, data diganti
- * dengan pemanggilan REST API Application-Tier (PHP).
+ * Terhubung ke REST API PHP melalui ApiWorker (SwingWorker) dengan fallback data sampel saat offline.
  */
 public class KasPanel extends JPanel {
 
     // ===== Nama metode & kategori (dipakai juga oleh ReportPanel) =====
-    static final String M_TUNAI    = "Tunai (Cash)";
+    static final String M_TUNAI    = "Tunai";
     static final String M_QRIS     = "QRIS";
     static final String M_TRANSFER = "Transfer Bank";
-    static final String M_EWALLET  = "E-Wallet (DANA/GoPay)";
+    static final String M_EWALLET  = "E-Wallet (Dana/OVO)";
 
-    static final String K_SALDO       = "Saldo Awal Kas";
-    static final String K_REGISTRASI  = "Registrasi Tim";
-    static final String K_SPONSOR     = "Sponsorship & Donasi";
-    static final String K_HADIAH      = "Prize Pool & Hadiah";
-    static final String K_OPERASIONAL = "Operasional & Produksi";
+    static final String K_SALDO       = "Kas Awal Organisasi";
+    static final String K_REGISTRASI  = "Biaya Registrasi Tim";
+    static final String K_SPONSOR     = "Dana Sponsor";
+    static final String K_HADIAH      = "Prize Pool (Hadiah)";
+    static final String K_OPERASIONAL = "Operasional & Konsumsi";
 
     private static final long CONTOH_NOMINAL = 150_000;
 
@@ -48,31 +58,30 @@ public class KasPanel extends JPanel {
         {1, M_TUNAI,              0.00, "AKTIF"},
         {2, M_QRIS,               0.70, "AKTIF"},
         {3, M_TRANSFER,           0.00, "AKTIF"},
-        {4, M_EWALLET,            1.50, "AKTIF"},
+        {4, M_EWALLET,            0.70, "AKTIF"},
         {5, "Kartu Kredit (EDC)", 2.00, "NONAKTIF"}
     };
 
     /** {id, nama kategori, jenis, keterangan} */
     private static final Object[][] SAMPLE_KATEGORI = {
-        {1, K_SALDO,       "MASUK",  "Modal kas awal kepanitiaan UKM Esports"},
-        {2, K_REGISTRASI,  "MASUK",  "Biaya pendaftaran tim peserta turnamen"},
-        {3, K_SPONSOR,     "MASUK",  "Dana sponsor acara & donasi alumni"},
-        {4, K_HADIAH,      "KELUAR", "Trofi, medali, dan hadiah juara"},
-        {5, K_OPERASIONAL, "KELUAR", "Konsumsi, kabel LAN, sewa alat streaming"}
+        {1, K_REGISTRASI,  "MASUK",  "Pemasukan pendaftaran peserta turnamen"},
+        {2, K_SPONSOR,     "MASUK",  "Dukungan dana dari sponsor/mitra acara"},
+        {3, K_SALDO,       "MASUK",  "Alokasi kas awal dari UKM Esports"},
+        {4, K_HADIAH,      "KELUAR", "Distribusi hadiah Juara 1, 2, 3 & MVP"},
+        {5, "Sewa Venue & Internet", "KELUAR", "Biaya aula, listrik, dan koneksi Wi-Fi"},
+        {6, K_OPERASIONAL, "KELUAR", "Konsumsi panitia, ID card, dan banner"}
     };
 
     /** {id, no pembayaran, nama tim, cabang, metode, tanggal bayar, nominal, status, validator} */
     private static final Object[][] SAMPLE_VALIDASI = {
-        {1,  "PAY-20261105-001", "Polindra Phoenix", "MLBB",     M_QRIS,     "2026-11-05", 150_000L, "TERVALIDASI", "Bendahara"},
-        {2,  "PAY-20261105-002", "Indramayu Garuda", "MLBB",     M_TRANSFER, "2026-11-05", 150_000L, "TERVALIDASI", "Bendahara"},
-        {3,  "PAY-20261106-003", "Cyber Pantura",    "MLBB",     M_TUNAI,    "2026-11-06", 150_000L, "TERVALIDASI", "Bendahara"},
-        {4,  "PAY-20261107-004", "Polindra Wolves",  "MLBB",     M_EWALLET,  "2026-11-07", 150_000L, "TERVALIDASI", "Bendahara"},
-        {5,  "PAY-20261108-005", "TI Storm",         "MLBB",     M_QRIS,     "2026-11-08", 150_000L, "TERVALIDASI", "Bendahara"},
-        {6,  "PAY-20261109-006", "Delta Squad",      "MLBB",     M_TRANSFER, "2026-11-09", 150_000L, "TERVALIDASI", "Bendahara"},
-        {7,  "PAY-20261115-007", "Phantom Five",     "Valorant", M_QRIS,     "2026-11-15", 100_000L, "TERVALIDASI", "Bendahara"},
-        {8,  "PAY-20261206-008", "Indramayu Cyber",  "MLBB",     M_TRANSFER, "2026-12-06", 150_000L, "MENUNGGU",    "-"},
-        {9,  "PAY-20261206-009", "Cimanuk Esports",  "MLBB",     M_QRIS,     "2026-12-06", 150_000L, "MENUNGGU",    "-"},
-        {10, "PAY-20261207-010", "Vanguard ID",      "Valorant", M_EWALLET,  "2026-12-07", 100_000L, "DITOLAK",     "Bendahara"}
+        {1, "PAY-20261105-001", "Polindra Phoenix",   "MLBB", M_QRIS,     "2026-11-05", 150_000L, "TERVALIDASI", "Muhammad Azka Syamil J."},
+        {2, "PAY-20261105-002", "Indramayu Garuda",   "MLBB", M_TRANSFER, "2026-11-05", 150_000L, "TERVALIDASI", "Muhammad Azka Syamil J."},
+        {3, "PAY-20261106-003", "Cyber Pantura",      "MLBB", M_TUNAI,    "2026-11-06", 150_000L, "TERVALIDASI", "Muhammad Azka Syamil J."},
+        {4, "PAY-20261106-004", "Cimanuk Esports",    "MLBB", M_QRIS,     "2026-11-06", 150_000L, "TERVALIDASI", "Muhammad Azka Syamil J."},
+        {5, "PAY-20261107-005", "Cantigi Knight",     "MLBB", M_EWALLET,  "2026-11-07", 150_000L, "TERVALIDASI", "Muhammad Azka Syamil J."},
+        {6, "PAY-20261108-006", "Bima Sakti Squad",   "MLBB", M_TRANSFER, "2026-11-08", 150_000L, "TERVALIDASI", "Muhammad Azka Syamil J."},
+        {7, "PAY-20261109-007", "Wiralodra Vanguard", "MLBB", M_QRIS,     "2026-11-09", 150_000L, "PENDING",     "-"},
+        {8, "PAY-20261110-008", "Polindra Valorant",  "VAL",  M_TRANSFER, "2026-11-10", 200_000L, "TERVALIDASI", "Muhammad Azka Syamil J."}
     };
 
     static final String[] KAS_COLS = {"ID", "No. Transaksi", "Tanggal & Waktu", "Kategori", "Metode",
@@ -83,19 +92,18 @@ public class KasPanel extends JPanel {
     /** Data sampel buku kas (dipakai juga oleh Laporan Arus Kas di ReportPanel). */
     static List<Object[]> sampleTransaksi() {
         List<Object[]> l = new ArrayList<>();
-        l.add(trx(1,  "KAS-IN-20261101-001",  "2026-11-01 08:00", K_SALDO,       M_TRANSFER, "Saldo awal kas panitia UKM Esports",          1_500_000, 0));
-        l.add(trx(2,  "KAS-IN-20261105-002",  "2026-11-05 10:15", K_REGISTRASI,  M_QRIS,     "Registrasi tim Polindra Phoenix (MLBB)",       150_000, 0));
-        l.add(trx(3,  "KAS-IN-20261105-003",  "2026-11-05 13:40", K_REGISTRASI,  M_TRANSFER, "Registrasi tim Indramayu Garuda (MLBB)",       150_000, 0));
-        l.add(trx(4,  "KAS-IN-20261106-004",  "2026-11-06 09:20", K_REGISTRASI,  M_TUNAI,    "Registrasi tim Cyber Pantura (MLBB)",          150_000, 0));
-        l.add(trx(5,  "KAS-IN-20261107-005",  "2026-11-07 15:05", K_REGISTRASI,  M_EWALLET,  "Registrasi tim Polindra Wolves (MLBB)",        150_000, 0));
-        l.add(trx(6,  "KAS-IN-20261108-006",  "2026-11-08 11:30", K_REGISTRASI,  M_QRIS,     "Registrasi tim TI Storm (MLBB)",               150_000, 0));
-        l.add(trx(7,  "KAS-IN-20261109-007",  "2026-11-09 16:45", K_REGISTRASI,  M_TRANSFER, "Registrasi tim Delta Squad (MLBB)",            150_000, 0));
-        l.add(trx(8,  "KAS-IN-20261110-008",  "2026-11-10 10:00", K_SPONSOR,     M_TRANSFER, "Sponsorship Kedai Kopi Pantura",             1_000_000, 0));
-        l.add(trx(9,  "KAS-OUT-20261112-001", "2026-11-12 14:00", K_OPERASIONAL, M_TUNAI,    "Sewa kabel LAN & konsumsi technical meeting",        0, 350_000));
-        l.add(trx(10, "KAS-IN-20261115-009",  "2026-11-15 19:10", K_REGISTRASI,  M_QRIS,     "Registrasi tim Phantom Five (Valorant)",       100_000, 0));
-        l.add(trx(11, "KAS-IN-20261120-010",  "2026-11-20 09:30", K_SPONSOR,     M_TRANSFER, "Donasi alumni Teknik Informatika",             500_000, 0));
-        l.add(trx(12, "KAS-OUT-20261128-002", "2026-11-28 13:15", K_OPERASIONAL, M_TRANSFER, "Sewa capture card & lisensi streaming",              0, 250_000));
-        l.add(trx(13, "KAS-OUT-20261205-003", "2026-12-05 10:00", K_HADIAH,      M_TUNAI,    "Pengadaan trofi & medali juara",                     0, 400_000));
+        l.add(trx(1,  "KAS-IN-20261101-001",  "2026-11-01 09:00:00", K_SALDO,       M_TRANSFER, "Saldo Awal Kas Panitia UKM Esports",       1_500_000, 0));
+        l.add(trx(2,  "KAS-IN-20261105-002",  "2026-11-05 10:15:20", K_REGISTRASI,  M_QRIS,     "Registrasi Tim Polindra Phoenix (MLBB)",     150_000, 0));
+        l.add(trx(3,  "KAS-IN-20261105-003",  "2026-11-05 11:30:10", K_REGISTRASI,  M_TRANSFER, "Registrasi Tim Indramayu Garuda (MLBB)",     150_000, 0));
+        l.add(trx(4,  "KAS-IN-20261106-004",  "2026-11-06 13:05:44", K_REGISTRASI,  M_TUNAI,    "Registrasi Tim Cyber Pantura (MLBB)",        150_000, 0));
+        l.add(trx(5,  "KAS-IN-20261106-005",  "2026-11-06 14:20:00", K_REGISTRASI,  M_QRIS,     "Registrasi Tim Cimanuk Esports (MLBB)",      150_000, 0));
+        l.add(trx(6,  "KAS-IN-20261107-006",  "2026-11-07 09:45:12", K_REGISTRASI,  M_EWALLET,  "Registrasi Tim Cantigi Knight (MLBB)",       150_000, 0));
+        l.add(trx(7,  "KAS-IN-20261108-007",  "2026-11-08 16:10:05", K_REGISTRASI,  M_TRANSFER, "Registrasi Tim Bima Sakti Squad (MLBB)",     150_000, 0));
+        l.add(trx(8,  "KAS-IN-20261110-008",  "2026-11-10 10:00:00", K_SPONSOR,     M_TRANSFER, "Dana Sponsor Utama (Kopi Indramayu)",      2_000_000, 0));
+        l.add(trx(9,  "KAS-IN-20261110-009",  "2026-11-10 14:12:30", K_REGISTRASI,  M_TRANSFER, "Registrasi Tim Polindra Valorant (VAL)",     200_000, 0));
+        l.add(trx(10, "KAS-OUT-20261112-010", "2026-11-12 15:00:00", "Sewa Venue & Internet", M_TRANSFER, "DP Sewa Aula & Paket Internet Dedicated", 0, 850_000));
+        l.add(trx(11, "KAS-OUT-20261114-011", "2026-11-14 08:30:00", K_OPERASIONAL, M_TUNAI,    "Cetak Banner, ID Card & Konsumsi Week 1",          0, 425_000));
+        l.add(trx(12, "KAS-OUT-20261206-012", "2026-12-06 12:00:00", K_HADIAH,      M_TRANSFER, "Alokasi Dana Prize Pool MLBB S1",                  0, 1_500_000));
         return l;
     }
 
@@ -128,6 +136,10 @@ public class KasPanel extends JPanel {
         new Class<?>[]{Integer.class, String.class, String.class, String.class, String.class, String.class, Long.class, String.class, String.class});
     private final DefaultTableModel kasModel = model(KAS_COLS, KAS_TYPES);
 
+    private final Map<String, Integer> metodeIdMap = new LinkedHashMap<>();
+    private final Map<String, Integer> kategoriIdMap = new LinkedHashMap<>();
+    private boolean sampleMode;
+
     private final JLabel lblValTotal = statValue(), lblValOk = statValue(), lblValWait = statValue(), lblValReject = statValue();
     private final JLabel lblKasMasuk = statValue(), lblKasKeluar = statValue(), lblKasSaldo = statValue();
 
@@ -135,17 +147,129 @@ public class KasPanel extends JPanel {
         setLayout(new MigLayout("fill, insets 20", "[grow]", "[grow]"));
         setBackground(CONTENT_BG);
 
-        for (Object[] m : SAMPLE_METODE) metodeModel.addRow(metodeRow((Integer) m[0], (String) m[1], (Double) m[2], (String) m[3]));
-        for (Object[] t : sampleTransaksi()) kasModel.addRow(t);
-        for (Object[] k : SAMPLE_KATEGORI) kategoriModel.addRow(new Object[]{k[0], k[1], k[2], k[3], 0});
-        for (Object[] v : SAMPLE_VALIDASI) validasiModel.addRow(v.clone());
-
         JTabbedPane tabs = UiKit.tabs();
         tabs.addTab("Metode Pembayaran", createMetodeTab());
         tabs.addTab("Kategori Kas", createKategoriTab());
         tabs.addTab("Validasi Pembayaran", createValidasiTab());
         tabs.addTab("Kas Transaksi", createKasTransaksiTab());
         add(tabs, "grow");
+
+        if (Session.isOfflineMode()) {
+            loadSampleSnapshot();
+            refreshAfterKasChange();
+            refreshValidasiStats();
+        } else {
+            reload();
+        }
+    }
+
+    public void reload() {
+        ApiWorker.run(this::fetchAllFromApi,
+                this::applyApiSnapshot,
+                error -> {
+                    System.err.println("[KasPanel] Gagal memuat data kas dari API: " + error.getMessage());
+                    error.printStackTrace();
+                    if (ErrorHandler.canUseSampleData(error)) {
+                        sampleMode = true;
+                        loadSampleSnapshot();
+                        refreshAfterKasChange();
+                        refreshValidasiStats();
+                    } else {
+                        warn(ErrorHandler.describe(error));
+                    }
+                });
+    }
+
+    private void loadSampleSnapshot() {
+        metodeModel.setRowCount(0);
+        metodeIdMap.clear();
+        for (Object[] m : SAMPLE_METODE) {
+            metodeIdMap.put((String) m[1], (Integer) m[0]);
+            metodeModel.addRow(metodeRow((Integer) m[0], (String) m[1], (Double) m[2], (String) m[3]));
+        }
+
+        kategoriModel.setRowCount(0);
+        kategoriIdMap.clear();
+        for (Object[] k : SAMPLE_KATEGORI) {
+            kategoriIdMap.put((String) k[1], (Integer) k[0]);
+            kategoriModel.addRow(new Object[]{k[0], k[1], k[2], k[3], 0});
+        }
+
+        validasiModel.setRowCount(0);
+        for (Object[] v : SAMPLE_VALIDASI) validasiModel.addRow(v.clone());
+
+        kasModel.setRowCount(0);
+        for (Object[] t : sampleTransaksi()) kasModel.addRow(t);
+    }
+
+    private KasSnapshot fetchAllFromApi() throws IOException, ApiException {
+        ApiClient api = ApiClient.getInstance();
+        JsonArray metodeArr = JsonHelper.asArray(api.get("/metode-pembayaran"));
+        JsonArray kategoriArr = JsonHelper.asArray(api.get("/kategori-kas"));
+        JsonArray validasiArr = JsonHelper.asArray(api.get("/validasi-pembayaran"));
+        JsonArray kasArr = JsonHelper.asArray(api.get("/kas"));
+        return new KasSnapshot(metodeArr, kategoriArr, validasiArr, kasArr);
+    }
+
+    private void applyApiSnapshot(KasSnapshot snap) {
+        sampleMode = false;
+
+        metodeModel.setRowCount(0);
+        metodeIdMap.clear();
+        for (JsonElement el : snap.metodeArr) {
+            JsonObject o = el.getAsJsonObject();
+            int id = JsonHelper.intVal(o, "id");
+            String ket = JsonHelper.str(o, "keterangan");
+            double beban = JsonHelper.doubleVal(o, "beban_persen");
+            String status = JsonHelper.boolVal(o, "active", true) ? "AKTIF" : "NONAKTIF";
+            metodeIdMap.put(ket, id);
+            metodeModel.addRow(metodeRow(id, ket, beban, status));
+        }
+
+        kategoriModel.setRowCount(0);
+        kategoriIdMap.clear();
+        for (JsonElement el : snap.kategoriArr) {
+            JsonObject o = el.getAsJsonObject();
+            int id = JsonHelper.intVal(o, "id");
+            String nama = JsonHelper.str(o, "nama_kategori");
+            String jenis = JsonHelper.str(o, "jenis");
+            String ket = JsonHelper.str(o, "keterangan");
+            kategoriIdMap.put(nama, id);
+            kategoriModel.addRow(new Object[]{id, nama, jenis, ket, 0});
+        }
+
+        validasiModel.setRowCount(0);
+        for (JsonElement el : snap.validasiArr) {
+            JsonObject o = el.getAsJsonObject();
+            validasiModel.addRow(new Object[]{
+                    JsonHelper.intVal(o, "id"),
+                    JsonHelper.str(o, "no_pembayaran"),
+                    JsonHelper.str(o, "nama_tim"),
+                    JsonHelper.str(o, "cabang_game"),
+                    JsonHelper.str(o, "metode_bayar"),
+                    JsonHelper.str(o, "tanggal_bayar"),
+                    Math.round(JsonHelper.doubleVal(o, "nominal")),
+                    JsonHelper.str(o, "status_validasi"),
+                    JsonHelper.str(o, "validator")
+            });
+        }
+
+        kasModel.setRowCount(0);
+        for (JsonElement el : snap.kasArr) {
+            JsonObject o = el.getAsJsonObject();
+            kasModel.addRow(new Object[]{
+                    JsonHelper.intVal(o, "id"),
+                    JsonHelper.str(o, "no_transaksi"),
+                    JsonHelper.str(o, "tanggal") + " " + JsonHelper.str(o, "waktu"),
+                    JsonHelper.str(o, "nama_kategori"),
+                    JsonHelper.str(o, "metode_pembayaran"),
+                    JsonHelper.str(o, "keterangan"),
+                    Math.round(JsonHelper.doubleVal(o, "kas_masuk")),
+                    Math.round(JsonHelper.doubleVal(o, "kas_keluar")),
+                    Math.round(JsonHelper.doubleVal(o, "biaya_admin")),
+                    Math.round(JsonHelper.doubleVal(o, "nominal_bersih"))
+            });
+        }
 
         refreshAfterKasChange();
         refreshValidasiStats();
@@ -185,17 +309,65 @@ public class KasPanel extends JPanel {
             String nama = txtNama.getText().trim();
             if (nama.isEmpty()) { warn("Nama metode pembayaran wajib diisi."); return; }
             double persen = ((Number) spPersen.getValue()).doubleValue();
-            metodeModel.addRow(metodeRow(nextId(metodeModel), nama, persen, (String) cbStatus.getSelectedItem()));
-            txtNama.setText("");
-            spPersen.setValue(0.0);
+            String status = (String) cbStatus.getSelectedItem();
+
+            JsonObject body = new JsonObject();
+            body.addProperty("keterangan", nama);
+            body.addProperty("beban_persen", persen);
+            body.addProperty("active", "AKTIF".equals(status) ? 1 : 0);
+
+            ApiWorker.run(() -> {
+                        ApiClient.getInstance().post("/metode-pembayaran", body);
+                        return null;
+                    },
+                    ignored -> {
+                        txtNama.setText("");
+                        spPersen.setValue(0.0);
+                        reload();
+                    },
+                    error -> {
+                        System.err.println("[KasPanel] Gagal tambah metode pembayaran: " + error.getMessage());
+                        error.printStackTrace();
+                        if (canFallbackLocal(error)) {
+                            int id = nextId(metodeModel);
+                            metodeIdMap.put(nama, id);
+                            metodeModel.addRow(metodeRow(id, nama, persen, status));
+                            txtNama.setText("");
+                            spPersen.setValue(0.0);
+                        } else {
+                            warn(ErrorHandler.describe(error));
+                        }
+                    });
         });
+
         btnHapus.addActionListener(e -> {
             int v = table.getSelectedRow();
-            if (v >= 0 && countUsage(4, (String) metodeModel.getValueAt(table.convertRowIndexToModel(v), 1)) > 0) {
+            if (v < 0) { warn("Pilih data metode pembayaran yang akan dihapus terlebih dahulu."); return; }
+            int r = table.convertRowIndexToModel(v);
+            String nama = (String) metodeModel.getValueAt(r, 1);
+            if (countUsage(4, nama) > 0) {
                 warn("Metode ini sudah dipakai pada transaksi kas sehingga tidak dapat dihapus.\nUbah status menjadi NONAKTIF.");
                 return;
             }
-            deleteSelected(this, table, "metode pembayaran");
+            int id = (Integer) metodeModel.getValueAt(r, 0);
+            int ok = JOptionPane.showConfirmDialog(this, "Hapus data metode pembayaran \"" + nama + "\"?",
+                    "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (ok != JOptionPane.YES_OPTION) return;
+
+            ApiWorker.run(() -> {
+                        ApiClient.getInstance().delete("/metode-pembayaran/" + id);
+                        return null;
+                    },
+                    ignored -> reload(),
+                    error -> {
+                        System.err.println("[KasPanel] Gagal hapus metode pembayaran: " + error.getMessage());
+                        error.printStackTrace();
+                        if (canFallbackLocal(error)) {
+                            metodeModel.removeRow(r);
+                        } else {
+                            warn(ErrorHandler.describe(error));
+                        }
+                    });
         });
 
         wrap.add(form, "growx, wrap");
@@ -238,18 +410,66 @@ public class KasPanel extends JPanel {
         btnTambah.addActionListener(e -> {
             String nama = txtNama.getText().trim();
             if (nama.isEmpty()) { warn("Nama kategori wajib diisi."); return; }
-            kategoriModel.addRow(new Object[]{nextId(kategoriModel), nama, cbJenis.getSelectedItem(),
-                txtKet.getText().trim().isEmpty() ? "-" : txtKet.getText().trim(), 0});
-            txtNama.setText("");
-            txtKet.setText("");
+            String jenis = (String) cbJenis.getSelectedItem();
+            String ket = txtKet.getText().trim().isEmpty() ? "-" : txtKet.getText().trim();
+
+            JsonObject body = new JsonObject();
+            body.addProperty("nama_kategori", nama);
+            body.addProperty("jenis", jenis);
+            body.addProperty("keterangan", ket);
+
+            ApiWorker.run(() -> {
+                        ApiClient.getInstance().post("/kategori-kas", body);
+                        return null;
+                    },
+                    ignored -> {
+                        txtNama.setText("");
+                        txtKet.setText("");
+                        reload();
+                    },
+                    error -> {
+                        System.err.println("[KasPanel] Gagal tambah kategori kas: " + error.getMessage());
+                        error.printStackTrace();
+                        if (canFallbackLocal(error)) {
+                            int id = nextId(kategoriModel);
+                            kategoriIdMap.put(nama, id);
+                            kategoriModel.addRow(new Object[]{id, nama, jenis, ket, 0});
+                            txtNama.setText("");
+                            txtKet.setText("");
+                        } else {
+                            warn(ErrorHandler.describe(error));
+                        }
+                    });
         });
+
         btnHapus.addActionListener(e -> {
             int v = table.getSelectedRow();
-            if (v >= 0 && (Integer) kategoriModel.getValueAt(table.convertRowIndexToModel(v), 4) > 0) {
+            if (v < 0) { warn("Pilih data kategori kas yang akan dihapus terlebih dahulu."); return; }
+            int r = table.convertRowIndexToModel(v);
+            if ((Integer) kategoriModel.getValueAt(r, 4) > 0) {
                 warn("Kategori ini masih memiliki transaksi kas sehingga tidak dapat dihapus.");
                 return;
             }
-            deleteSelected(this, table, "kategori kas");
+            int id = (Integer) kategoriModel.getValueAt(r, 0);
+            String nama = (String) kategoriModel.getValueAt(r, 1);
+            int ok = JOptionPane.showConfirmDialog(this, "Hapus data kategori kas \"" + nama + "\"?",
+                    "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (ok != JOptionPane.YES_OPTION) return;
+
+            ApiWorker.run(() -> {
+                        ApiClient.getInstance().delete("/kategori-kas/" + id);
+                        return null;
+                    },
+                    ignored -> reload(),
+                    error -> {
+                        System.err.println("[KasPanel] Gagal hapus kategori kas: " + error.getMessage());
+                        error.printStackTrace();
+                        if (canFallbackLocal(error)) {
+                            kategoriModel.removeRow(r);
+                        } else {
+                            warn(ErrorHandler.describe(error));
+                        }
+                    });
         });
 
         wrap.add(form, "growx, wrap");
@@ -282,7 +502,7 @@ public class KasPanel extends JPanel {
         btnTolak.addActionListener(e -> prosesValidasi(table, false));
 
         JPanel action = card("fillx, insets 12 18 12 18, gapx 10", "[grow][][]", "[]");
-        action.add(label("Pilih baris MENUNGGU lalu klik Validasi: tim otomatis LUNAS & kas masuk tercatat.",
+        action.add(label("Pilih baris PENDING/MENUNGGU lalu klik Validasi: tim otomatis LUNAS & kas masuk tercatat.",
             Font.PLAIN, 12, TEXT_MUTED), "growx, wmin 0");
         action.add(btnValidasi);
         action.add(btnTolak);
@@ -290,7 +510,7 @@ public class KasPanel extends JPanel {
         wrap.add(stats, "growx, wrap");
         wrap.add(action, "growx, wrap");
         wrap.add(tableCard("Daftar Validasi Pembayaran",
-            "Biaya registrasi: MLBB Rp 150.000 • Valorant Rp 100.000 per tim", table), "grow");
+            "Biaya registrasi: MLBB Rp 150.000 • Valorant Rp 200.000 per tim", table), "grow");
         return wrap;
     }
 
@@ -298,50 +518,68 @@ public class KasPanel extends JPanel {
         int v = table.getSelectedRow();
         if (v < 0) { warn("Pilih data pembayaran terlebih dahulu."); return; }
         int r = table.convertRowIndexToModel(v);
-        if (!"MENUNGGU".equals(validasiModel.getValueAt(r, 7))) {
-            warn("Hanya pembayaran berstatus MENUNGGU yang dapat diproses.");
+        String currentStatus = String.valueOf(validasiModel.getValueAt(r, 7));
+        if (!"PENDING".equalsIgnoreCase(currentStatus) && !"MENUNGGU".equalsIgnoreCase(currentStatus)) {
+            warn("Hanya pembayaran berstatus PENDING/MENUNGGU yang dapat diproses.");
             return;
         }
+        int idValidasi = (Integer) validasiModel.getValueAt(r, 0);
         String noBayar = (String) validasiModel.getValueAt(r, 1);
         String tim = (String) validasiModel.getValueAt(r, 2);
         String validator = Session.getNama() != null ? Session.getNama() : "Bendahara";
+        int validatorId = Session.getUserId() > 0 ? Session.getUserId() : 2;
+        String newStatus = setujui ? "TERVALIDASI" : "DITOLAK";
 
         if (!setujui) {
             int ok = JOptionPane.showConfirmDialog(this, "Tolak pembayaran " + noBayar + " (" + tim + ")?",
                 "Konfirmasi Penolakan", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (ok != JOptionPane.YES_OPTION) return;
-            validasiModel.setValueAt("DITOLAK", r, 7);
-            validasiModel.setValueAt(validator, r, 8);
-            refreshValidasiStats();
-            return;
         }
 
-        validasiModel.setValueAt("TERVALIDASI", r, 7);
-        validasiModel.setValueAt(validator, r, 8);
+        JsonObject body = new JsonObject();
+        body.addProperty("status_validasi", newStatus);
+        body.addProperty("id_user_validator", validatorId);
 
-        // Aturan bisnis: pembayaran tervalidasi => tim LUNAS + kas masuk otomatis
-        String metode = (String) validasiModel.getValueAt(r, 4);
-        long nominal = (Long) validasiModel.getValueAt(r, 6);
-        String tanggal = LocalDate.now().toString();
-        String noKas = generateNoTransaksi(true, tanggal);
-        kasModel.addRow(trx(nextId(kasModel), noKas, tanggal + " " + jamSekarang(), K_REGISTRASI, metode,
-            "Registrasi tim " + tim + " (" + validasiModel.getValueAt(r, 3) + ")", nominal, 0, persenAdmin(metode)));
-
-        refreshValidasiStats();
-        refreshAfterKasChange();
-        JOptionPane.showMessageDialog(this,
-            "Pembayaran " + noBayar + " berhasil divalidasi.\n"
-                + "• Status tim " + tim + " → LUNAS\n"
-                + "• Kas masuk " + noKas + " tercatat otomatis (" + rupiah(nominal) + ")",
-            "Validasi Berhasil", JOptionPane.INFORMATION_MESSAGE);
+        ApiWorker.run(() -> {
+                    ApiClient.getInstance().put("/validasi-pembayaran/" + idValidasi, body);
+                    return null;
+                },
+                ignored -> {
+                    reload();
+                    JOptionPane.showMessageDialog(this,
+                            setujui ? "Pembayaran " + noBayar + " tervalidasi.\n• Status tim " + tim + " → LUNAS\n• Kas masuk tercatat di database."
+                                    : "Pembayaran " + noBayar + " ditolak.",
+                            "Validasi Pembayaran", JOptionPane.INFORMATION_MESSAGE);
+                },
+                error -> {
+                    System.err.println("[KasPanel] Gagal proses validasi pembayaran: " + error.getMessage());
+                    error.printStackTrace();
+                    if (canFallbackLocal(error)) {
+                        validasiModel.setValueAt(newStatus, r, 7);
+                        validasiModel.setValueAt(validator, r, 8);
+                        if (setujui) {
+                            String metode = (String) validasiModel.getValueAt(r, 4);
+                            long nominal = (Long) validasiModel.getValueAt(r, 6);
+                            String tanggal = LocalDate.now().toString();
+                            String noKas = generateNoTransaksi(true, tanggal);
+                            kasModel.addRow(trx(nextId(kasModel), noKas, tanggal + " " + jamSekarang(), K_REGISTRASI, metode,
+                                "Registrasi tim " + tim + " (" + validasiModel.getValueAt(r, 3) + ")", nominal, 0, persenAdmin(metode)));
+                            refreshAfterKasChange();
+                        }
+                        refreshValidasiStats();
+                    } else {
+                        warn(ErrorHandler.describe(error));
+                    }
+                });
     }
 
     private void refreshValidasiStats() {
         int ok = 0, wait = 0, reject = 0;
         for (int r = 0; r < validasiModel.getRowCount(); r++) {
-            switch ((String) validasiModel.getValueAt(r, 7)) {
+            String s = String.valueOf(validasiModel.getValueAt(r, 7)).toUpperCase();
+            switch (s) {
                 case "TERVALIDASI" -> ok++;
-                case "MENUNGGU" -> wait++;
+                case "PENDING", "MENUNGGU" -> wait++;
                 case "DITOLAK" -> reject++;
                 default -> { }
             }
@@ -411,16 +649,72 @@ public class KasPanel extends JPanel {
 
             boolean masuk = "MASUK".equals(jenisKategori(kategori));
             String no = generateNoTransaksi(masuk, tanggal);
-            kasModel.addRow(trx(nextId(kasModel), no, tanggal + " " + jamSekarang(), kategori, metode, ket,
-                masuk ? nominal : 0, masuk ? 0 : nominal, persenAdmin(metode)));
-            refreshAfterKasChange();
-            txtKet.setText("");
-            txtNominal.setText("");
-            JOptionPane.showMessageDialog(this, "Transaksi " + no + " berhasil disimpan.",
-                "Kas Transaksi", JOptionPane.INFORMATION_MESSAGE);
+            String waktu = jamSekarang() + ":00";
+
+            JsonObject body = new JsonObject();
+            body.addProperty("no_transaksi", no);
+            body.addProperty("tanggal", tanggal);
+            body.addProperty("waktu", waktu);
+            body.addProperty("id_kategori_kas", kategoriIdMap.getOrDefault(kategori, 1));
+            body.addProperty("id_metode_pembayaran", metodeIdMap.getOrDefault(metode, 1));
+            body.addProperty("id_user", Session.getUserId() > 0 ? Session.getUserId() : 2);
+            body.addProperty("keterangan", ket);
+            body.addProperty("kas_masuk", masuk ? nominal : 0);
+            body.addProperty("kas_keluar", masuk ? 0 : nominal);
+
+            ApiWorker.run(() -> {
+                        ApiClient.getInstance().post("/kas", body);
+                        return null;
+                    },
+                    ignored -> {
+                        txtKet.setText("");
+                        txtNominal.setText("");
+                        reload();
+                        JOptionPane.showMessageDialog(this, "Transaksi " + no + " berhasil disimpan ke database.",
+                                "Kas Transaksi", JOptionPane.INFORMATION_MESSAGE);
+                    },
+                    error -> {
+                        System.err.println("[KasPanel] Gagal simpan transaksi kas: " + error.getMessage());
+                        error.printStackTrace();
+                        if (canFallbackLocal(error)) {
+                            kasModel.addRow(trx(nextId(kasModel), no, tanggal + " " + jamSekarang(), kategori, metode, ket,
+                                    masuk ? nominal : 0, masuk ? 0 : nominal, persenAdmin(metode)));
+                            refreshAfterKasChange();
+                            txtKet.setText("");
+                            txtNominal.setText("");
+                            JOptionPane.showMessageDialog(this, "Transaksi " + no + " disimpan lokal (mode offline).",
+                                    "Kas Transaksi", JOptionPane.INFORMATION_MESSAGE);
+                        } else {
+                            warn(ErrorHandler.describe(error));
+                        }
+                    });
         });
+
         btnHapus.addActionListener(e -> {
-            if (deleteSelected(this, table, "transaksi kas")) refreshAfterKasChange();
+            int v = table.getSelectedRow();
+            if (v < 0) { warn("Pilih data transaksi kas yang akan dihapus terlebih dahulu."); return; }
+            int r = table.convertRowIndexToModel(v);
+            int id = (Integer) kasModel.getValueAt(r, 0);
+            String no = (String) kasModel.getValueAt(r, 1);
+            int ok = JOptionPane.showConfirmDialog(this, "Hapus data transaksi kas \"" + no + "\"?",
+                    "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (ok != JOptionPane.YES_OPTION) return;
+
+            ApiWorker.run(() -> {
+                        ApiClient.getInstance().delete("/kas/" + id);
+                        return null;
+                    },
+                    ignored -> reload(),
+                    error -> {
+                        System.err.println("[KasPanel] Gagal hapus transaksi kas: " + error.getMessage());
+                        error.printStackTrace();
+                        if (canFallbackLocal(error)) {
+                            kasModel.removeRow(r);
+                            refreshAfterKasChange();
+                        } else {
+                            warn(ErrorHandler.describe(error));
+                        }
+                    });
         });
 
         wrap.add(stats, "growx, wrap");
@@ -447,6 +741,13 @@ public class KasPanel extends JPanel {
             int count = countUsage(3, (String) kategoriModel.getValueAt(r, 1));
             if (!Integer.valueOf(count).equals(kategoriModel.getValueAt(r, 4))) kategoriModel.setValueAt(count, r, 4);
         }
+    }
+
+    private boolean canFallbackLocal(Exception error) {
+        if (Session.isOfflineMode()) {
+            return true;
+        }
+        return sampleMode ? ErrorHandler.canUseSampleData(error) : ErrorHandler.isServiceUnavailable(error);
     }
 
     // =====================================================================
@@ -499,5 +800,8 @@ public class KasPanel extends JPanel {
 
     private void warn(String msg) {
         JOptionPane.showMessageDialog(this, msg, "Peringatan", JOptionPane.WARNING_MESSAGE);
+    }
+
+    private record KasSnapshot(JsonArray metodeArr, JsonArray kategoriArr, JsonArray validasiArr, JsonArray kasArr) {
     }
 }

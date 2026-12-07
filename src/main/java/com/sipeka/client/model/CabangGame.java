@@ -8,7 +8,7 @@ import java.math.BigDecimal;
  * Entitas tabel cabang_game (MLBB, Valorant, dll).
  */
 public class CabangGame implements Identifiable {
-    @SerializedName("id_cabang")
+    @SerializedName(value = "id_cabang", alternate = {"id"})
     private int id;
 
     @SerializedName("nama_game")

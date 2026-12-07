@@ -294,6 +294,8 @@ public final class UserTab extends AbstractCrudTab<User> {
             try {
                 return getService().search(keyword);
             } catch (IOException | ApiException e) {
+                System.err.println("[UserTab] Pencarian API gagal: " + e.getMessage());
+                e.printStackTrace();
                 if (!ErrorHandler.canUseSampleData(e)) {
                     throw e;
                 }
@@ -339,8 +341,12 @@ public final class UserTab extends AbstractCrudTab<User> {
                         result.isEmpty() ? UiTheme.WARNING : UiTheme.SUCCESS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                System.err.println("[UserTab] Pencarian user terinterupsi: " + e.getMessage());
+                e.printStackTrace();
                 showError(e);
             } catch (ExecutionException e) {
+                System.err.println("[UserTab] Pencarian user gagal: " + e.getMessage());
+                e.printStackTrace();
                 showError(e.getCause() instanceof Exception cause ? cause : e);
             }
         }
