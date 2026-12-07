@@ -78,13 +78,15 @@ public class MainFrame extends JFrame {
         return header;
     }
 
-    /** Pemanggilan panel tiap PIC (cukup 1 baris per modul). */
+    /**
+     * Pemanggilan panel tiap PIC (cukup 1 baris per modul).
+     */
     private void registerModules() {
         registerModule(AppMenu.DASHBOARD, new DashboardPanel());
         registerModule(AppMenu.USER, new UserManagementPanel());
         registerModule(AppMenu.MASTER, new MasterDataPanel());
-        registerModule(AppMenu.KOMPETISI, new ModulePlaceholderPanel("3. Kompetisi", "Alexander Raynanda Wibowo"));
-        registerModule(AppMenu.PENGATURAN, new ModulePlaceholderPanel("4. Pengaturan", "Alexander Raynanda Wibowo"));
+        registerModule(AppMenu.KOMPETISI, new KompetisiPanel());
+        registerModule(AppMenu.PENGATURAN, new PengaturanPanel());
         if (Session.hasAksesKas()) {
             // Panel kas tidak dibuat sama sekali untuk role tanpa akses kas
             registerModule(AppMenu.KAS, new ModulePlaceholderPanel("5. Transaksi & Kas", "Muhammad Azka Syamil Jundulloh"));

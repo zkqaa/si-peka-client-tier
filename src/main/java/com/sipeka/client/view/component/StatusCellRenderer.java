@@ -28,13 +28,14 @@ public class StatusCellRenderer extends DefaultTableCellRenderer {
 
     private static Color resolveColor(String value) {
         String text = value.toUpperCase(Locale.ROOT);
-        if (text.startsWith("BELUM") || text.startsWith("NONAKTIF") || text.startsWith("FALSE")) {
-            return UiTheme.DANGER;
-        }
-        if (text.startsWith("CADANGAN") || text.startsWith("PENDING")) {
+        if (text.startsWith("BELUM_MULAI") || text.startsWith("CADANGAN") || text.startsWith("PENDING")) {
             return UiTheme.WARNING;
         }
-        if (text.startsWith("INTI")) {
+        if (text.startsWith("BELUM") || text.startsWith("NONAKTIF") || text.startsWith("FALSE")
+                || text.startsWith("DITOLAK") || "LIVE".equals(text)) {
+            return UiTheme.DANGER;
+        }
+        if (text.startsWith("INTI") || "BERLANGSUNG".equals(text) || "TERJADWAL".equals(text)) {
             return UiTheme.ACCENT;
         }
         return UiTheme.SUCCESS;
