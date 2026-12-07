@@ -5,7 +5,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.sipeka.client.api.ApiClient;
-import com.sipeka.client.api.ApiException;
 import com.sipeka.client.api.JsonHelper;
 import com.sipeka.client.service.SampleData;
 import com.sipeka.client.util.CurrencyFormat;
@@ -27,31 +26,44 @@ import javax.swing.JTable;
 import java.awt.Color;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Dashboard ringkasan: banner, kartu KPI, dan jadwal pertandingan terbaru.
- * Mengambil data live dari REST API (jika online) dengan fallback ke SampleData.
+ * <p>
+ * Setiap kartu dimuat oleh SwingWorker terpisah, sehingga endpoint yang belum tersedia (404)
+ * atau gagal hanya membuat kartu tersebut menampilkan "-" — tanpa popup yang memblokir layar.
+ * Detail error dicatat ke terminal melalui Logger.
  */
 public class DashboardPanel extends JPanel {
     private static final long serialVersionUID = 1L;
+    private static final Logger LOGGER = Logger.getLogger(DashboardPanel.class.getName());
+
+    // Endpoint sesuai route si-peka-application-tier/public/index.php
+    private static final String EP_CABANG_GAME = "/cabang-game";
+    private static final String EP_TIM = "/tim";
+    private static final String EP_PERTANDINGAN = "/pertandingan"; // milik modul Kompetisi (belum ada route-nya)
+    private static final String EP_KAS = "/kas";
 
     private static final String[] MATCH_COLUMNS = {"Kode Match", "Turnamen", "Babak", "Tim A", "Skor", "Tim B", "Status"};
     private static final int STATUS_COLUMN = 6;
+    private static final int MAX_RECENT_MATCHES = 8;
+    private static final String EMPTY_VALUE = "-";
 
     private final ReadOnlyTableModel matchTableModel = new ReadOnlyTableModel(MATCH_COLUMNS);
     private final JTable matchTable = new JTable(matchTableModel);
+    private final JLabel lblMatchInfo = UiFactory.createMuted(" ");
 
-    private final JLabel lblKpiGameVal = UiFactory.createLabel("-", "h2", UiTheme.TEXT_DARK);
+    private final JLabel lblKpiGameVal = UiFactory.createLabel(EMPTY_VALUE, "h2", UiTheme.TEXT_DARK);
     private final JLabel lblKpiGameSub = UiFactory.createLabel("Memuat data...", "small", UiTheme.ACCENT);
-    private final JLabel lblKpiTimVal = UiFactory.createLabel("-", "h2", UiTheme.TEXT_DARK);
+    private final JLabel lblKpiTimVal = UiFactory.createLabel(EMPTY_VALUE, "h2", UiTheme.TEXT_DARK);
     private final JLabel lblKpiTimSub = UiFactory.createLabel("Memuat data...", "small", new Color(0x0284C7));
-    private final JLabel lblKpiMatchVal = UiFactory.createLabel("-", "h2", UiTheme.TEXT_DARK);
+    private final JLabel lblKpiMatchVal = UiFactory.createLabel(EMPTY_VALUE, "h2", UiTheme.TEXT_DARK);
     private final JLabel lblKpiMatchSub = UiFactory.createLabel("Memuat data...", "small", new Color(0x7C3AED));
-    private final JLabel lblKpiExtraVal = UiFactory.createLabel("-", "h2", UiTheme.TEXT_DARK);
+    private final JLabel lblKpiExtraVal = UiFactory.createLabel(EMPTY_VALUE, "h2", UiTheme.TEXT_DARK);
     private final JLabel lblKpiExtraSub = UiFactory.createLabel("Memuat data...", "small", UiTheme.SUCCESS);
 
     public DashboardPanel() {
@@ -87,19 +99,104 @@ public class DashboardPanel extends JPanel {
         }
     }
 
+    // ===== Method bisnis =====
+
+    /** Memuat ulang semua kartu; tiap kartu berjalan di SwingWorker sendiri (saling independen). */
     public void reload() {
-        ApiWorker.run(this::fetchDashboardSnapshot,
-                this::applySnapshot,
-                error -> {
-                    System.err.println("[DashboardPanel] Gagal memuat dashboard dari API: " + error.getMessage());
-                    error.printStackTrace();
-                    if (ErrorHandler.canUseSampleData(error)) {
-                        loadOfflineFallback();
-                        lblKpiMatchSub.setText("Mode offline — server API tidak terjangkau");
-                    } else {
-                        lblKpiMatchSub.setText(ErrorHandler.describe(error));
-                    }
+        loadCard(EP_CABANG_GAME, this::applyGames, lblKpiGameVal, lblKpiGameSub);
+        loadCard(EP_TIM, this::applyTims, lblKpiTimVal, lblKpiTimSub);
+        loadCard(EP_PERTANDINGAN, this::applyMatches, lblKpiMatchVal, lblKpiMatchSub);
+        if (Session.hasAksesKas()) {
+            loadCard(EP_KAS, this::applyKas, lblKpiExtraVal, lblKpiExtraSub);
+        } else {
+            lblKpiExtraVal.setText("Liga S1");
+            lblKpiExtraSub.setText("Top 4 Lolos Playoffs");
+        }
+    }
+
+    private void loadCard(String endpoint, Consumer<JsonArray> onData, JLabel lblValue, JLabel lblSubtitle) {
+        ApiWorker.run(() -> JsonHelper.asArray(ApiClient.getInstance().get(endpoint)),
+                onData,
+                error -> markCardUnavailable(endpoint, error, lblValue, lblSubtitle));
+    }
+
+    /** Kartu gagal dimuat: tampilkan "-" dan catat ke terminal, tanpa JOptionPane. */
+    private void markCardUnavailable(String endpoint, Exception error, JLabel lblValue, JLabel lblSubtitle) {
+        lblValue.setText(EMPTY_VALUE);
+        if (ErrorHandler.isEndpointMissing(error)) {
+            LOGGER.log(Level.WARNING, "[Dashboard] Endpoint GET /api{0} belum tersedia (HTTP 404).", endpoint);
+            lblSubtitle.setText("Endpoint /api" + endpoint + " belum tersedia");
+        } else {
+            LOGGER.log(Level.WARNING, "[Dashboard] Gagal memuat /api" + endpoint + ": " + ErrorHandler.describe(error), error);
+            lblSubtitle.setText(ErrorHandler.isServiceUnavailable(error) ? "Server tidak terjangkau" : "Gagal memuat data");
+        }
+        if (EP_PERTANDINGAN.equals(endpoint)) {
+            matchTableModel.setRowCount(0);
+            lblMatchInfo.setText("Data pertandingan belum tersedia dari server.");
+        }
+    }
+
+    private void applyGames(JsonArray games) {
+        int aktif = 0;
+        StringBuilder tags = new StringBuilder();
+        for (JsonElement el : games) {
+            JsonObject game = el.getAsJsonObject();
+            if (JsonHelper.boolVal(game, "active", true)) {
+                aktif++;
+                if (tags.length() > 0) {
+                    tags.append(", ");
+                }
+                tags.append(JsonHelper.str(game, "singkatan"));
+            }
+        }
+        lblKpiGameVal.setText(aktif + " Aktif");
+        lblKpiGameSub.setText(tags.length() > 0 ? tags.toString() : "Belum ada game");
+    }
+
+    private void applyTims(JsonArray tims) {
+        int lunas = 0;
+        for (JsonElement el : tims) {
+            if ("LUNAS".equalsIgnoreCase(JsonHelper.str(el.getAsJsonObject(), "status_bayar"))) {
+                lunas++;
+            }
+        }
+        lblKpiTimVal.setText(tims.size() + " Tim");
+        lblKpiTimSub.setText(lunas + " Lunas • " + (tims.size() - lunas) + " Belum Lunas");
+    }
+
+    private void applyMatches(JsonArray matches) {
+        int live = 0;
+        matchTableModel.setRowCount(0);
+        for (JsonElement el : matches) {
+            JsonObject match = el.getAsJsonObject();
+            String status = JsonHelper.str(match, "status_match");
+            if ("LIVE".equalsIgnoreCase(status)) {
+                live++;
+            }
+            if (matchTableModel.getRowCount() < MAX_RECENT_MATCHES) {
+                matchTableModel.addRow(new Object[]{
+                        JsonHelper.str(match, "kode_match"),
+                        JsonHelper.str(match, "nama_turnamen"),
+                        JsonHelper.str(match, "babak"),
+                        JsonHelper.str(match, "nama_tim_a"),
+                        JsonHelper.intVal(match, "skor_a") + " - " + JsonHelper.intVal(match, "skor_b"),
+                        JsonHelper.str(match, "nama_tim_b"),
+                        status
                 });
+            }
+        }
+        lblKpiMatchVal.setText(matches.size() + " Match");
+        lblKpiMatchSub.setText(live > 0 ? live + " Match Sedang LIVE" : "Regular Season & Playoffs");
+        lblMatchInfo.setText(matches.size() == 0 ? "Belum ada jadwal pertandingan." : " ");
+    }
+
+    private void applyKas(JsonArray kas) {
+        BigDecimal saldo = BigDecimal.ZERO;
+        for (JsonElement el : kas) {
+            saldo = saldo.add(JsonHelper.decimalVal(el.getAsJsonObject(), "nominal_bersih"));
+        }
+        lblKpiExtraVal.setText(CurrencyFormat.format(saldo));
+        lblKpiExtraSub.setText("Saldo Bersih Real-time");
     }
 
     private void loadOfflineFallback() {
@@ -115,98 +212,7 @@ public class DashboardPanel extends JPanel {
         SampleData.recentMatches().forEach(matchTableModel::addRow);
     }
 
-    private DashboardSnapshot fetchDashboardSnapshot() throws IOException, ApiException {
-        ApiClient api = ApiClient.getInstance();
-        JsonArray games = JsonHelper.asArray(api.get("/cabang-game"));
-        JsonArray tims = JsonHelper.asArray(api.get("/tim"));
-        JsonArray matches = JsonHelper.asArray(api.get("/pertandingan"));
-
-        int aktifGames = 0;
-        StringBuilder gameTags = new StringBuilder();
-        for (JsonElement el : games) {
-            JsonObject g = el.getAsJsonObject();
-            if (JsonHelper.boolVal(g, "active", true)) {
-                aktifGames++;
-                if (gameTags.length() > 0) {
-                    gameTags.append(", ");
-                }
-                gameTags.append(JsonHelper.str(g, "singkatan"));
-            }
-        }
-
-        int lunas = 0;
-        int belum = 0;
-        for (JsonElement el : tims) {
-            String status = JsonHelper.str(el.getAsJsonObject(), "status_bayar");
-            if ("LUNAS".equalsIgnoreCase(status)) {
-                lunas++;
-            } else {
-                belum++;
-            }
-        }
-
-        int liveCount = 0;
-        List<Object[]> recentRows = new ArrayList<>();
-        for (JsonElement el : matches) {
-            JsonObject m = el.getAsJsonObject();
-            String status = JsonHelper.str(m, "status_match");
-            if ("LIVE".equalsIgnoreCase(status)) {
-                liveCount++;
-            }
-            if (recentRows.size() < 8) {
-                recentRows.add(new Object[]{
-                        JsonHelper.str(m, "kode_match"),
-                        JsonHelper.str(m, "nama_turnamen"),
-                        JsonHelper.str(m, "babak"),
-                        JsonHelper.str(m, "nama_tim_a"),
-                        JsonHelper.intVal(m, "skor_a") + " - " + JsonHelper.intVal(m, "skor_b"),
-                        JsonHelper.str(m, "nama_tim_b"),
-                        status
-                });
-            }
-        }
-
-        BigDecimal saldo = null;
-        if (Session.hasAksesKas()) {
-            JsonArray kas = JsonHelper.asArray(api.get("/kas"));
-            BigDecimal sum = BigDecimal.ZERO;
-            for (JsonElement el : kas) {
-                sum = sum.add(JsonHelper.decimalVal(el.getAsJsonObject(), "nominal_bersih"));
-            }
-            saldo = sum;
-        }
-
-        return new DashboardSnapshot(
-                aktifGames + " Aktif",
-                gameTags.length() > 0 ? gameTags.toString() : "Belum ada game",
-                tims.size() + " Tim",
-                lunas + " Lunas • " + belum + " Belum Lunas",
-                matches.size() + " Match",
-                liveCount > 0 ? liveCount + " Match Sedang LIVE" : "Regular Season & Playoffs",
-                saldo,
-                recentRows
-        );
-    }
-
-    private void applySnapshot(DashboardSnapshot snap) {
-        lblKpiGameVal.setText(snap.gameVal);
-        lblKpiGameSub.setText(snap.gameSub);
-        lblKpiTimVal.setText(snap.timVal);
-        lblKpiTimSub.setText(snap.timSub);
-        lblKpiMatchVal.setText(snap.matchVal);
-        lblKpiMatchSub.setText(snap.matchSub);
-        if (Session.hasAksesKas() && snap.saldoKas != null) {
-            lblKpiExtraVal.setText(CurrencyFormat.format(snap.saldoKas));
-            lblKpiExtraSub.setText("Saldo Bersih Real-time");
-        } else {
-            lblKpiExtraVal.setText("Liga S1");
-            lblKpiExtraSub.setText("Top 4 Lolos Playoffs");
-        }
-        matchTableModel.setRowCount(0);
-        for (Object[] r : snap.recentMatches) {
-            matchTableModel.addRow(r);
-        }
-    }
+    // ===== Builder UI =====
 
     private JPanel buildBanner() {
         JPanel banner = new JPanel(new MigLayout("wrap 1, insets 20 24 20 24, gapy 4", "[grow,fill]"));
@@ -241,12 +247,13 @@ public class DashboardPanel extends JPanel {
     }
 
     private JPanel buildMatchCard() {
-        JPanel card = UiFactory.createCard(new MigLayout("fill, wrap 1, insets 18 20 18 20, gapy 12", "[grow,fill]", "[][grow,fill]"));
+        JPanel card = UiFactory.createCard(new MigLayout("fill, wrap 1, insets 18 20 18 20, gapy 12", "[grow,fill]", "[][grow,fill][]"));
         matchTable.setAutoCreateRowSorter(true);
         matchTable.setFillsViewportHeight(true);
         matchTable.getColumnModel().getColumn(STATUS_COLUMN).setCellRenderer(new StatusCellRenderer());
         card.add(UiFactory.createTitle("Jadwal & Hasil Pertandingan Terbaru"));
         card.add(new JScrollPane(matchTable));
+        card.add(lblMatchInfo);
         return card;
     }
 
@@ -256,13 +263,5 @@ public class DashboardPanel extends JPanel {
                 + " • " + matchTableModel.getValueAt(modelRow, STATUS_COLUMN);
         JOptionPane.showMessageDialog(this, detail, "Detail " + matchTableModel.getValueAt(modelRow, 0),
                 JOptionPane.INFORMATION_MESSAGE);
-    }
-
-    private record DashboardSnapshot(
-            String gameVal, String gameSub,
-            String timVal, String timSub,
-            String matchVal, String matchSub,
-            BigDecimal saldoKas,
-            List<Object[]> recentMatches) {
     }
 }

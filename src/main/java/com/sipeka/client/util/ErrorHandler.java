@@ -42,6 +42,12 @@ public final class ErrorHandler {
         return isServiceUnavailable(error);
     }
 
+    /** Endpoint belum diimplementasikan di application tier (HTTP 404). */
+    public static boolean isEndpointMissing(Throwable error) {
+        return error instanceof ApiException apiError
+                && apiError.getStatusCode() == HttpURLConnection.HTTP_NOT_FOUND;
+    }
+
     public static String describe(Throwable error) {
         if (error instanceof ApiException apiError) {
             return apiError.getStatusCode() > 0

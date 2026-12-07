@@ -1,10 +1,7 @@
 package com.sipeka.client.view.master;
 
 import com.sipeka.client.model.CabangGame;
-import com.sipeka.client.service.CrudService;
-import com.sipeka.client.service.SampleData;
 import com.sipeka.client.util.CurrencyFormat;
-import com.sipeka.client.util.ValidationException;
 import com.sipeka.client.view.component.AbstractCrudTab;
 import com.sipeka.client.view.component.FormPanel;
 import com.sipeka.client.view.component.UiFactory;
@@ -12,19 +9,17 @@ import com.sipeka.client.view.component.UiFactory;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
-import java.util.List;
-import java.util.Locale;
 
 /**
- * Tab "Cabang Game" — CRUD cabang_game: nama game, ukuran tim inti, biaya registrasi (/api/cabang-game).
+ * View Tab "Cabang Game" (MVC): hanya menyusun komponen UI dan menyediakan
+ * method pengisian tabel/form serta getter input untuk {@link com.sipeka.client.controller.CabangGameController}.
  */
 public final class CabangGameTab extends AbstractCrudTab<CabangGame> {
     private static final long serialVersionUID = 1L;
 
-    private static final String ENDPOINT = "/cabang-game";
+    public static final int DEFAULT_TEAM_SIZE = 5;
+    public static final int MAX_TEAM_SIZE = 10;
     private static final String[] COLUMNS = {"ID", "Nama Game", "Singkatan", "Ukuran Tim Inti", "Biaya Registrasi"};
-    private static final int DEFAULT_TEAM_SIZE = 5;
-    private static final int MAX_TEAM_SIZE = 10;
 
     private final JTextField txtNamaGame = UiFactory.createTextField("Contoh: Mobile Legends: Bang Bang");
     private final JTextField txtSingkatan = UiFactory.createTextField("Contoh: MLBB");
@@ -32,10 +27,8 @@ public final class CabangGameTab extends AbstractCrudTab<CabangGame> {
     private final JTextField txtBiaya = UiFactory.createTextField("Contoh: 150.000");
 
     public CabangGameTab() {
-        super("Master Cabang Game", new CrudService<>(ENDPOINT, CabangGame.class), COLUMNS);
+        super("Master Cabang Game", COLUMNS);
         initializeUI();
-        setupEventHandlers();
-        loadInitialData();
     }
 
     @Override
@@ -58,23 +51,15 @@ public final class CabangGameTab extends AbstractCrudTab<CabangGame> {
     }
 
     @Override
-    protected CabangGame readForm() throws ValidationException {
-        String nama = requireText(txtNamaGame, "Nama Game");
-        String singkatan = requireText(txtSingkatan, "Singkatan").toUpperCase(Locale.ROOT);
-        int ukuran = (Integer) spnUkuranTim.getValue();
-        return new CabangGame(0, nama, singkatan, ukuran, CurrencyFormat.parse(txtBiaya.getText(), "Biaya Registrasi"));
-    }
-
-    @Override
-    protected void fillForm(CabangGame game) {
-        txtNamaGame.setText(game.getNamaGame());
-        txtSingkatan.setText(game.getSingkatan());
+    public void fillForm(CabangGame game) {
+        txtNamaGame.setText(game.getNamaGame() != null ? game.getNamaGame() : "");
+        txtSingkatan.setText(game.getSingkatan() != null ? game.getSingkatan() : "");
         spnUkuranTim.setValue(Math.max(1, Math.min(MAX_TEAM_SIZE, game.getUkuranTimInti())));
         txtBiaya.setText(CurrencyFormat.formatPlain(game.getBiayaRegistrasi()));
     }
 
     @Override
-    protected void clearForm() {
+    public void clearForm() {
         txtNamaGame.setText("");
         txtSingkatan.setText("");
         spnUkuranTim.setValue(DEFAULT_TEAM_SIZE);
@@ -82,8 +67,33 @@ public final class CabangGameTab extends AbstractCrudTab<CabangGame> {
         txtNamaGame.requestFocusInWindow();
     }
 
-    @Override
-    protected List<CabangGame> createSampleData() {
-        return SampleData.cabangGames();
+    // ===== Getter input & komponen form =====
+
+    public JTextField getTxtNamaGame() {
+        return txtNamaGame;
+    }
+
+    public String getNamaGameInput() {
+        return txtNamaGame.getText();
+    }
+
+    public JTextField getTxtSingkatan() {
+        return txtSingkatan;
+    }
+
+    public String getSingkatanInput() {
+        return txtSingkatan.getText();
+    }
+
+    public int getUkuranTimInput() {
+        return (Integer) spnUkuranTim.getValue();
+    }
+
+    public JTextField getTxtBiaya() {
+        return txtBiaya;
+    }
+
+    public String getBiayaInput() {
+        return txtBiaya.getText();
     }
 }

@@ -3,13 +3,13 @@ package com.sipeka.client.model;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * Entitas tabel pemain (roster inti & cadangan per tim).
+ * Entitas tabel pemain (roster inti & cadangan per tim, /api/pemain).
  */
 public class Pemain implements Identifiable {
     public static final String STATUS_INTI = "INTI";
     public static final String STATUS_CADANGAN = "CADANGAN";
 
-    @SerializedName(value = "id_pemain", alternate = {"id"})
+    @SerializedName(value = "id", alternate = {"id_pemain"})
     private int id;
 
     @SerializedName("id_tim")
@@ -27,6 +27,9 @@ public class Pemain implements Identifiable {
     @SerializedName("role_ingame")
     private String roleIngame;
 
+    @SerializedName("is_inti")
+    private Boolean isInti;
+
     @SerializedName("status_pemain")
     private String statusPemain;
 
@@ -42,7 +45,7 @@ public class Pemain implements Identifiable {
         this.nickname = nickname;
         this.namaLengkap = namaLengkap;
         this.roleIngame = roleIngame;
-        this.statusPemain = statusPemain;
+        setStatusPemain(statusPemain);
     }
 
     @Override
@@ -102,11 +105,29 @@ public class Pemain implements Identifiable {
         this.roleIngame = roleIngame;
     }
 
+    public Boolean getIsInti() {
+        if (isInti != null) {
+            return isInti;
+        }
+        return !STATUS_CADANGAN.equalsIgnoreCase(statusPemain);
+    }
+
+    public void setIsInti(Boolean isInti) {
+        this.isInti = isInti;
+        if (isInti != null) {
+            this.statusPemain = isInti ? STATUS_INTI : STATUS_CADANGAN;
+        }
+    }
+
     public String getStatusPemain() {
-        return statusPemain;
+        if (statusPemain != null && !statusPemain.isBlank()) {
+            return statusPemain;
+        }
+        return Boolean.FALSE.equals(isInti) ? STATUS_CADANGAN : STATUS_INTI;
     }
 
     public void setStatusPemain(String statusPemain) {
         this.statusPemain = statusPemain;
+        this.isInti = !STATUS_CADANGAN.equalsIgnoreCase(statusPemain);
     }
 }

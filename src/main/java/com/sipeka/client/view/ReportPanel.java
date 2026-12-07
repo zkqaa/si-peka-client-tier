@@ -223,7 +223,14 @@ public class ReportPanel extends JPanel {
                 error -> {
                     System.err.println("[ReportPanel] Gagal memuat laporan arus kas dari API: " + error.getMessage());
                     error.printStackTrace();
-                    if (ErrorHandler.canUseSampleData(error)) {
+                    if (ErrorHandler.isEndpointMissing(error)) {
+                        // Route /api/report/arus-kas belum ada: jangan blokir layar dengan popup
+                        System.err.println("[ReportPanel] Endpoint GET /api/report/arus-kas belum tersedia (HTTP 404).");
+                        lblMasuk.setText("-");
+                        lblAdmin.setText("-");
+                        lblKeluar.setText("-");
+                        lblBersih.setText("-");
+                    } else if (ErrorHandler.canUseSampleData(error)) {
                         if (arusKasModel.getRowCount() == 0) {
                             Set<String> kategoriSet = new LinkedHashSet<>();
                             populateArusKasSample(kategoriSet);
@@ -354,7 +361,15 @@ public class ReportPanel extends JPanel {
                 error -> {
                     System.err.println("[ReportPanel] Gagal memuat laporan kompetisi dari API: " + error.getMessage());
                     error.printStackTrace();
-                    if (ErrorHandler.canUseSampleData(error)) {
+                    if (ErrorHandler.isEndpointMissing(error)) {
+                        // Route /api/report/kompetisi belum ada: cukup log, tanpa popup
+                        System.err.println("[ReportPanel] Endpoint GET /api/report/kompetisi belum tersedia (HTTP 404).");
+                        hasApiKompetisi = false;
+                        lblJmlTim.setText("-");
+                        lblJmlMatch.setText("-");
+                        lblJmlGame.setText("-");
+                        lblPemuncak.setText("-");
+                    } else if (ErrorHandler.canUseSampleData(error)) {
                         hasApiKompetisi = false;
                         loadKlasemen((String) cbTurnamen.getSelectedItem());
                     } else {

@@ -1,6 +1,8 @@
 package com.sipeka.client.view;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.sipeka.client.controller.RoleController;
+import com.sipeka.client.controller.UserController;
 import com.sipeka.client.view.user.RoleTab;
 import com.sipeka.client.view.user.UserTab;
 import net.miginfocom.swing.MigLayout;
@@ -10,7 +12,8 @@ import javax.swing.JTabbedPane;
 
 /**
  * Modul 1 — Manajemen User (PIC: Nana Irawan).
- * Hanya merangkai tab; logika CRUD berada di masing-masing kelas tab (SRP).
+ * Menyusun tab View ({@link RoleTab}, {@link UserTab}) dan menghubungkannya dengan
+ * masing-masing Controller ({@link RoleController}, {@link UserController}).
  */
 public class UserManagementPanel extends JPanel {
     private static final long serialVersionUID = 1L;
@@ -18,9 +21,13 @@ public class UserManagementPanel extends JPanel {
     private final JTabbedPane tabs = new JTabbedPane();
     private final RoleTab roleTab = new RoleTab();
     private final UserTab userTab = new UserTab();
+    private final transient RoleController roleController;
+    private final transient UserController userController;
 
     public UserManagementPanel() {
         initializeUI();
+        this.roleController = new RoleController(roleTab);
+        this.userController = new UserController(userTab);
         setupEventHandlers();
         loadInitialData();
     }
@@ -42,10 +49,27 @@ public class UserManagementPanel extends JPanel {
         tabs.setSelectedComponent(roleTab);
     }
 
-    /** Role baru/berubah langsung tersedia di combo Data User. */
     private void onTabChanged() {
         if (tabs.getSelectedComponent() == userTab) {
-            userTab.refreshRoles();
+            userController.refreshRoles();
         }
+    }
+
+    // ===== Getter =====
+
+    public RoleTab getRoleTab() {
+        return roleTab;
+    }
+
+    public UserTab getUserTab() {
+        return userTab;
+    }
+
+    public RoleController getRoleController() {
+        return roleController;
+    }
+
+    public UserController getUserController() {
+        return userController;
     }
 }

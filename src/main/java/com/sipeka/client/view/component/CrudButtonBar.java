@@ -7,7 +7,8 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 
 /**
- * Baris tombol CRUD standar: Simpan | Ubah | Hapus | Bersihkan ... [tombol tambahan].
+ * Baris tombol CRUD standar: Simpan | Ubah | Hapus | Bersihkan Form | Refresh ... [tombol tambahan].
+ * Hanya menyusun komponen UI dan mengatur state enabled tombol (tanpa listener bisnis).
  */
 public class CrudButtonBar extends JPanel {
     private static final long serialVersionUID = 1L;
@@ -16,11 +17,12 @@ public class CrudButtonBar extends JPanel {
     private final JButton btnUbah = UiFactory.createSecondaryButton("Ubah");
     private final JButton btnHapus = UiFactory.createDangerButton("Hapus");
     private final JButton btnBersihkan = UiFactory.createSecondaryButton("Bersihkan Form");
+    private final JButton btnRefresh = UiFactory.createSecondaryButton("Refresh");
     private final JPanel extraPanel = new JPanel(new MigLayout("insets 0, gapx 8"));
     private boolean editMode;
 
     public CrudButtonBar() {
-        super(new MigLayout("insets 0, gapx 8", "[][][][]push[]"));
+        super(new MigLayout("insets 0, gapx 8", "[][][][][]push[]"));
         initializeUI();
     }
 
@@ -31,6 +33,7 @@ public class CrudButtonBar extends JPanel {
         add(btnUbah);
         add(btnHapus);
         add(btnBersihkan);
+        add(btnRefresh);
         add(extraPanel);
         setEditMode(false);
     }
@@ -39,13 +42,14 @@ public class CrudButtonBar extends JPanel {
         extraPanel.add(component);
     }
 
-    /** Mode tambah: hanya Simpan aktif. Mode edit (baris dipilih): Ubah & Hapus aktif. */
+    /** Mode tambah: Simpan aktif. Mode edit (baris dipilih): Ubah & Hapus aktif. */
     public void setEditMode(boolean editing) {
         this.editMode = editing;
         btnSimpan.setEnabled(!editing);
         btnUbah.setEnabled(editing);
         btnHapus.setEnabled(editing);
         btnBersihkan.setEnabled(true);
+        btnRefresh.setEnabled(true);
     }
 
     /** Menonaktifkan tombol selama request berjalan, lalu memulihkan state sebelumnya. */
@@ -55,6 +59,7 @@ public class CrudButtonBar extends JPanel {
             btnUbah.setEnabled(false);
             btnHapus.setEnabled(false);
             btnBersihkan.setEnabled(false);
+            btnRefresh.setEnabled(false);
         } else {
             setEditMode(editMode);
         }
@@ -76,5 +81,9 @@ public class CrudButtonBar extends JPanel {
 
     public JButton getBtnBersihkan() {
         return btnBersihkan;
+    }
+
+    public JButton getBtnRefresh() {
+        return btnRefresh;
     }
 }
