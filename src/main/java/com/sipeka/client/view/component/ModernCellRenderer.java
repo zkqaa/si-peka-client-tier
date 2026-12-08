@@ -9,7 +9,8 @@ import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.Component;
 
 /**
- * Cell renderer tabel modern dengan padding lega serta efek hover & seleksi biru lembut (#EFF6FF).
+ * Cell renderer tabel Dark Esports: teks #e2e8f0, row hover rgba(99,102,241,0.06),
+ * dan seleksi baris indigo gelap.
  */
 public class ModernCellRenderer extends DefaultTableCellRenderer {
     private static final long serialVersionUID = 1L;
@@ -20,13 +21,15 @@ public class ModernCellRenderer extends DefaultTableCellRenderer {
                                                    boolean hasFocus, int row, int column) {
         super.getTableCellRendererComponent(table, value, isSelected, false, row, column);
         setBorder(CELL_PADDING);
-        setForeground(UiTheme.TEXT_DARK);
         if (isSelected) {
-            setBackground(UiTheme.ACCENT_TINT);
+            setBackground(UiTheme.TABLE_ROW_SELECTED);
+            setForeground(UiTheme.TEXT_DARK);
         } else if (isHoveredRow(table, row)) {
-            setBackground(UiTheme.ACCENT_TINT);
+            setBackground(UiTheme.TABLE_ROW_HOVER);
+            setForeground(UiTheme.TEXT_DARK);
         } else {
             setBackground(UiTheme.CARD_BG);
+            setForeground(UiTheme.TABLE_TEXT);
         }
         return this;
     }

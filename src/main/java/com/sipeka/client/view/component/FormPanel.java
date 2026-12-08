@@ -64,7 +64,7 @@ public class FormPanel extends JPanel {
     private static String buildColumnConstraints(int columns) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < columns; i++) {
-            sb.append("[grow,fill,170::]");
+            sb.append("[0::, grow, fill]");
         }
         return sb.toString();
     }

@@ -24,37 +24,37 @@ import java.util.Locale;
 public class PlayoffsBracketPanel extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private static final Color RED_ACCENT = new Color(0xD32F2F);
-    private static final Color DARK_HEADER = new Color(0x1F2937);
-    private static final Color STRIP_DARK = new Color(0x1E293B);
-    private static final Color LINE_CONNECTOR = new Color(0x9CA3AF);
-    private static final Color DIVIDER_COLOR = new Color(0xD1D5DB);
-    private static final Color CARD_BG = Color.WHITE;
-    private static final Color CARD_BORDER = new Color(0xE5E7EB);
-    private static final Color TEXT_MUTED = new Color(0x6B7280);
-    private static final Color TEXT_PLACEHOLDER = new Color(0x9CA3AF);
-    private static final Color BADGE_SELESAI_BG = new Color(0xDCFCE7);
-    private static final Color BADGE_SELESAI_FG = new Color(0x166534);
-    private static final Color BADGE_LIVE_BG = new Color(0xFEE2E2);
-    private static final Color BADGE_LIVE_FG = new Color(0xB91C1C);
-    private static final Color BADGE_SCHEDULE_BG = new Color(0xDBEAFE);
-    private static final Color BADGE_SCHEDULE_FG = new Color(0x1D4ED8);
+    private static final Color RED_ACCENT = UiTheme.ACCENT;
+    private static final Color DARK_HEADER = UiTheme.TEXT_DARK;
+    private static final Color STRIP_DARK = new Color(0x232E48);
+    private static final Color LINE_CONNECTOR = new Color(0x4E5B7C);
+    private static final Color DIVIDER_COLOR = new Color(0x222C42);
+    private static final Color CARD_BG = new Color(0x161E31);
+    private static final Color CARD_BORDER = new Color(0x28334D);
+    private static final Color TEXT_MUTED = UiTheme.TEXT_SUBTLE;
+    private static final Color TEXT_PLACEHOLDER = UiTheme.TEXT_MUTED;
+    private static final Color BADGE_SELESAI_BG = UiTheme.SUCCESS_BG;
+    private static final Color BADGE_SELESAI_FG = UiTheme.SUCCESS;
+    private static final Color BADGE_LIVE_BG = UiTheme.DANGER_BG;
+    private static final Color BADGE_LIVE_FG = UiTheme.DANGER;
+    private static final Color BADGE_SCHEDULE_BG = UiTheme.ACCENT_TINT;
+    private static final Color BADGE_SCHEDULE_FG = UiTheme.ACCENT_LIGHT;
 
     private static final Color[] MONOGRAM_PALETTE = {
-            new Color(0xDBEAFE),
-            new Color(0xFCE7F3),
-            new Color(0xDCFCE7),
-            new Color(0xFEF3C7),
-            new Color(0xE0E7FF),
-            new Color(0xFFEDD5)
+            new Color(99, 102, 241, 45),
+            new Color(34, 211, 238, 40),
+            new Color(16, 185, 129, 40),
+            new Color(245, 158, 11, 40),
+            new Color(168, 85, 247, 45),
+            new Color(239, 68, 68, 40)
     };
     private static final Color[] MONOGRAM_TEXT_PALETTE = {
-            new Color(0x1D4ED8),
-            new Color(0xBE185D),
-            new Color(0x15803D),
-            new Color(0xB45309),
-            new Color(0x4338CA),
-            new Color(0xC2410C)
+            UiTheme.ACCENT_LIGHT,
+            UiTheme.CYAN,
+            UiTheme.SUCCESS,
+            UiTheme.WARNING_HOVER,
+            new Color(0xC084FC),
+            UiTheme.DANGER_SOFT
     };
 
     private static final int PAD_X = 24;
@@ -72,7 +72,7 @@ public class PlayoffsBracketPanel extends JPanel {
     private String emptyMessage;
 
     public PlayoffsBracketPanel() {
-        setBackground(Color.WHITE);
+        setBackground(UiTheme.CARD_BG);
         setOpaque(true);
         setPreferredSize(new Dimension(760, 440));
     }
@@ -318,7 +318,7 @@ public class PlayoffsBracketPanel extends JPanel {
         int monoY = y + ((h - monoSize) / 2);
         int paletteIdx = Math.abs(displayName.hashCode()) % MONOGRAM_PALETTE.length;
 
-        g2.setColor(placeholder ? new Color(0xF3F4F6) : MONOGRAM_PALETTE[paletteIdx]);
+        g2.setColor(placeholder ? new Color(0x1E283D) : MONOGRAM_PALETTE[paletteIdx]);
         g2.fillRoundRect(monoX, monoY, monoSize, monoSize, 6, 6);
 
         String initials = placeholder ? "?" : buildInitials(displayName);
@@ -357,10 +357,10 @@ public class PlayoffsBracketPanel extends JPanel {
 
     private static Color statusStripColor(String status) {
         if (Pertandingan.STATUS_LIVE.equalsIgnoreCase(status)) {
-            return RED_ACCENT;
+            return UiTheme.DANGER;
         }
         if (Pertandingan.STATUS_SELESAI.equalsIgnoreCase(status)) {
-            return new Color(0x166534);
+            return new Color(0x047857);
         }
         return STRIP_DARK;
     }

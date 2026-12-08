@@ -23,26 +23,29 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.Locale;
 
 /**
- * Frame utama aplikasi SI-PEKA bergaya web dashboard SaaS:
- * sidebar gelap elegan (#0F172A) dengan ikon vektor, topbar elastis yang tidak pernah terpotong,
- * pill status koneksi ("Online" / "Offline"), chip info user login, serta listener WebSocket realtime.
+ * Frame utama aplikasi SI-PEKA bertema Dark Esports:
+ * kanvas utama #0a0e1a, sidebar gradient #0d1117 → #111827, navbar atas #0d1117,
+ * badge koneksi "Online" dengan animasi dot pulse hijau, avatar user gradient Indigo → Cyan,
+ * serta listener WebSocket realtime.
  */
 public class MainFrame extends JFrame {
     private static final long serialVersionUID = 1L;
 
-    private static final int HEADER_HEIGHT = 66;
+    private static final int HEADER_HEIGHT = 70;
+    private static final Color AVATAR_RING = new Color(99, 102, 241, 128); // rgba(99,102,241,0.5)
 
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel contentPanel = new JPanel(cardLayout);
     private final JLabel lblTitle = UiFactory.createPageTitle("Dashboard Utama");
-    private final JLabel lblBreadcrumb = UiFactory.createMuted("SI-PEKA  /  Dashboard");
-    private final PillLabel lblServerStatus = new PillLabel("● Memeriksa...");
+    private final JLabel lblBreadcrumb = UiFactory.createMuted("SI-PEKA / Dashboard");
+    private final PillLabel lblServerStatus = new PillLabel("Memeriksa...");
     private final SidebarPanel sidebar = new SidebarPanel(Session.hasAksesKas());
 
     private final DashboardPanel dashboardPanel = new DashboardPanel();
@@ -67,6 +70,7 @@ public class MainFrame extends JFrame {
         setMinimumSize(new Dimension(1024, 650));
         setLocationRelativeTo(null);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
+        getContentPane().setBackground(UiTheme.BG_LIGHT);
 
         setLayout(new BorderLayout(0, 0));
         add(sidebar, BorderLayout.WEST);
@@ -105,10 +109,10 @@ public class MainFrame extends JFrame {
 
     private JPanel buildHeader() {
         JPanel header = new JPanel(new MigLayout(
-                "fill, insets 0 24 0 24, gapx 14",
+                "fill, insets 0 24 0 24, gapx 16",
                 "[0::, grow, fill][pref!][pref!]",
                 "[center]"));
-        header.setBackground(UiTheme.CARD_BG);
+        header.setBackground(UiTheme.HEADER_BG);
         header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER));
         header.setPreferredSize(new Dimension(0, HEADER_HEIGHT));
 
@@ -127,14 +131,14 @@ public class MainFrame extends JFrame {
         String nama = Session.getNama() != null ? Session.getNama() : "Pengguna";
         String role = Session.getRole() != null ? Session.getRole() : "Panitia";
 
-        JPanel chip = new JPanel(new MigLayout("insets 4 4 4 12, gapx 10", "[32!][pref!]", "[center]"));
+        JPanel chip = new JPanel(new MigLayout("insets 4 4 4 14, gapx 10", "[34!][pref!]", "[center]"));
         chip.setOpaque(false);
         chip.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, UiTheme.BORDER));
 
         String initials = extractInitials(nama);
         PillLabel avatar = new PillLabel(initials, SwingConstants.CENTER, 0, 0);
         avatar.setArc(999);
-        avatar.configure(initials, UiTheme.ACCENT, UiTheme.ACCENT_TINT, UiTheme.ACCENT_BORDER);
+        avatar.configureGradient(initials, Color.WHITE, UiTheme.ACCENT, UiTheme.CYAN, AVATAR_RING, 2.0f);
 
         JPanel info = new JPanel(new MigLayout("wrap 1, insets 0, gapy 0"));
         info.setOpaque(false);
@@ -143,11 +147,11 @@ public class MainFrame extends JFrame {
         lblNama.setForeground(UiTheme.TEXT_DARK);
         JLabel lblRole = new JLabel(role);
         lblRole.setFont(UiTheme.FONT_SMALL);
-        lblRole.setForeground(UiTheme.TEXT_MUTED);
+        lblRole.setForeground(UiTheme.TEXT_SUBTLE);
         info.add(lblNama);
         info.add(lblRole);
 
-        chip.add(avatar, "w 32!, h 32!");
+        chip.add(avatar, "w 34!, h 34!");
         chip.add(info);
         return chip;
     }
@@ -203,7 +207,7 @@ public class MainFrame extends JFrame {
         }
         sidebar.setActiveMenu(menu);
         lblTitle.setText(menu.getTitle());
-        lblBreadcrumb.setText("SI-PEKA  /  " + menu.getLabel());
+        lblBreadcrumb.setText("SI-PEKA / " + menu.getLabel());
         cardLayout.show(contentPanel, menu.name());
         if (menu == AppMenu.KOMPETISI) {
             kompetisiController.reload();
@@ -212,23 +216,27 @@ public class MainFrame extends JFrame {
 
     private void updateServerStatus() {
         String baseUrl = ApiClient.getInstance().getBaseUrl();
-        lblServerStatus.configure("● Memeriksa...", UiTheme.TEXT_MUTED, UiTheme.SURFACE_MUTED, UiTheme.BORDER);
+        lblServerStatus.setPulseDot(null);
+        lblServerStatus.configure("● Memeriksa...", UiTheme.TEXT_SUBTLE, UiTheme.SURFACE_MUTED, UiTheme.BORDER);
         lblServerStatus.setToolTipText("Memeriksa koneksi ke " + baseUrl);
         lblServerStatus.revalidate();
 
         ApiWorker.run(() -> ApiClient.getInstance().get("/cabang-game"),
                 ignored -> {
                     if (Session.isOfflineMode()) {
-                        lblServerStatus.configure("● Online (Demo)",
+                        lblServerStatus.setPulseDot(UiTheme.WARNING);
+                        lblServerStatus.configure("Online (Demo)",
                                 UiTheme.WARNING_HOVER, UiTheme.WARNING_BG, UiTheme.WARNING_BORDER);
                     } else {
-                        lblServerStatus.configure("● Online",
+                        lblServerStatus.setPulseDot(UiTheme.SUCCESS);
+                        lblServerStatus.configure("Online",
                                 UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
                     }
                     lblServerStatus.setToolTipText("Terhubung ke " + baseUrl);
                     lblServerStatus.revalidate();
                 },
                 error -> {
+                    lblServerStatus.setPulseDot(null);
                     lblServerStatus.configure("● Offline",
                             UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
                     lblServerStatus.setToolTipText(ErrorHandler.describe(error));
@@ -256,12 +264,11 @@ public class MainFrame extends JFrame {
                 reportPanel.reload();
             }
             case "PENGATURAN_UPDATED" -> {
-                    if (pengaturanController != null) {
-                        pengaturanController.reload();
-                    }
+                if (pengaturanController != null) {
+                    pengaturanController.reload();
                 }
-            
-        case "KAS_UPDATED", "VALIDASI_UPDATED" -> {
+            }
+            case "KAS_UPDATED", "VALIDASI_UPDATED" -> {
                 if (kasPanel != null) {
                     kasPanel.reload();
                 }
@@ -273,8 +280,6 @@ public class MainFrame extends JFrame {
             }
         }
     }
-
-    
 
     private void logout() {
         int choice = JOptionPane.showConfirmDialog(this, "Keluar dari akun " + Session.getUsername() + "?",

@@ -50,11 +50,11 @@ public class PengaturanPanel extends JPanel {
             "GAME", "NAMA TURNAMEN", "POIN (W/D/L)", "FORMAT BO", "TOP PLAYOFF", "WEBSOCKET"
     };
 
-    private static final Color TABLE_HEADER_BG = new Color(0xF3F4F6);
-    private static final Color TABLE_HEADER_FG = new Color(0x374151);
-    private static final Color TABLE_BORDER = new Color(0xE5E7EB);
-    private static final Color TABLE_ZEBRA_BG = new Color(0xF9FAFB);
-    private static final Color SECTION_TITLE_FG = new Color(0x475569);
+    private static final Color TABLE_HEADER_BG = UiTheme.TABLE_HEADER_BG;
+    private static final Color TABLE_HEADER_FG = UiTheme.TEXT_SUBTLE;
+    private static final Color TABLE_BORDER = UiTheme.TABLE_BORDER;
+    private static final Color TABLE_ZEBRA_BG = new Color(0x131B2E);
+    private static final Color SECTION_TITLE_FG = UiTheme.TEXT_SUBTLE;
 
     private final JLabel lblStatus = UiFactory.createMuted("Memuat pengaturan turnamen...");
     private final JButton btnRefresh = UiFactory.createPrimaryButton("Muat Ulang");
@@ -86,9 +86,6 @@ public class PengaturanPanel extends JPanel {
     private void initializeUI() {
         spWsPort.setEditor(new JSpinner.NumberEditor(spWsPort, "#"));
         btnHapus.setEnabled(false);
-        btnHapus.setBackground(new Color(0xFEE2E2));
-        btnHapus.setForeground(new Color(0xB91C1C));
-        btnHapus.putClientProperty(FlatClientProperties.STYLE, "font: bold; borderColor: #FECACA");
 
         ScrollableContentPanel content = new ScrollableContentPanel();
         content.setLayout(new MigLayout("fillx, wrap 1, insets 16, gapy 12", "[grow,fill]", "[][][]"));
@@ -142,7 +139,7 @@ public class PengaturanPanel extends JPanel {
 
         tableScroll = new JScrollPane(table);
         tableScroll.setBorder(BorderFactory.createLineBorder(TABLE_BORDER));
-        tableScroll.getViewport().setBackground(Color.WHITE);
+        tableScroll.getViewport().setBackground(UiTheme.CARD_BG);
         // Cukup untuk ~4-5 baris agar tidak menyisakan ruang putih kosong berlebih
         card.add(tableScroll, "growx, h 175:210:235");
         return card;
@@ -156,12 +153,12 @@ public class PengaturanPanel extends JPanel {
         card.add(buildRulesSection(), "growx");
         card.add(buildWebSocketSection(), "growx");
 
-        JPanel actions = new JPanel(new MigLayout("fillx, insets 6 0 0 0, gapx 8", "[grow][][][]", "[]"));
+        JPanel actions = new JPanel(new MigLayout("fillx, insets 8 0 0 0, gapx 10", "[0::, grow][pref!][pref!][pref!]", "[center]"));
         actions.setOpaque(false);
         actions.add(new JLabel());
-        actions.add(btnReset);
-        actions.add(btnHapus);
-        actions.add(btnSimpan);
+        actions.add(btnReset, "h 36!");
+        actions.add(btnHapus, "h 36!");
+        actions.add(btnSimpan, "h 36!");
         card.add(actions, "growx");
         return card;
     }
@@ -169,15 +166,15 @@ public class PengaturanPanel extends JPanel {
     private JPanel buildInfoSection() {
         JPanel section = createSectionPanel("Informasi Turnamen");
         JPanel fields = new JPanel(new MigLayout(
-                "fillx, insets 0, gapx 14, gapy 6",
-                "[grow,fill][250!]",
+                "fillx, insets 0, gapx 16, gapy 6",
+                "[0::, grow, fill][250:280:320, fill]",
                 "[][]"));
         fields.setOpaque(false);
 
         fields.add(createFieldLabel("Nama Turnamen"));
         fields.add(createFieldLabel("Game"), "wrap");
-        fields.add(txtNamaTurnamen, "growx");
-        fields.add(cmbGame, "growx");
+        fields.add(txtNamaTurnamen, "h 36!");
+        fields.add(cmbGame, "h 36!");
 
         section.add(fields, "growx");
         return section;
@@ -187,23 +184,23 @@ public class PengaturanPanel extends JPanel {
         JPanel section = createSectionPanel("Aturan Poin & Format");
         JPanel fields = new JPanel(new MigLayout(
                 "fillx, insets 0, gapx 16, gapy 6",
-                "[grow,fill,sg rule][grow,fill,sg rule][grow,fill,sg rule]",
+                "[0::, grow, fill, sg rule][0::, grow, fill, sg rule][0::, grow, fill, sg rule]",
                 "[][][][]"));
         fields.setOpaque(false);
 
         fields.add(createFieldLabel("Poin Menang"));
         fields.add(createFieldLabel("Poin Seri"));
         fields.add(createFieldLabel("Poin Kalah"), "wrap");
-        fields.add(spPoinMenang, "growx");
-        fields.add(spPoinSeri, "growx");
-        fields.add(spPoinKalah, "growx, wrap 10");
+        fields.add(spPoinMenang, "h 36!");
+        fields.add(spPoinSeri, "h 36!");
+        fields.add(spPoinKalah, "h 36!, wrap 12");
 
         fields.add(createFieldLabel("BO Liga"));
         fields.add(createFieldLabel("BO Playoff"));
         fields.add(createFieldLabel("Top Lolos Playoff"), "wrap");
-        fields.add(spBoLiga, "growx");
-        fields.add(spBoPlayoff, "growx");
-        fields.add(spTopPlayoff, "growx");
+        fields.add(spBoLiga, "h 36!");
+        fields.add(spBoPlayoff, "h 36!");
+        fields.add(spTopPlayoff, "h 36!");
 
         section.add(fields, "growx");
         return section;
@@ -213,14 +210,14 @@ public class PengaturanPanel extends JPanel {
         JPanel section = createSectionPanel("Konfigurasi Server WebSocket");
         JPanel fields = new JPanel(new MigLayout(
                 "fillx, insets 0, gapx 16, gapy 6",
-                "[grow,fill][180!]",
+                "[0::, grow, fill][170:200:230, fill]",
                 "[][]"));
         fields.setOpaque(false);
 
         fields.add(createFieldLabel("WS Host"));
         fields.add(createFieldLabel("WS Port"), "wrap");
-        fields.add(txtWsHost, "growx");
-        fields.add(spWsPort, "growx");
+        fields.add(txtWsHost, "h 36!");
+        fields.add(spWsPort, "h 36!");
 
         section.add(fields, "growx");
         return section;
@@ -462,7 +459,7 @@ public class PengaturanPanel extends JPanel {
         table.setShowHorizontalLines(true);
         table.setGridColor(TABLE_BORDER);
         table.setIntercellSpacing(new Dimension(0, 1));
-        table.setBackground(Color.WHITE);
+        table.setBackground(UiTheme.CARD_BG);
 
         JTableHeader header = table.getTableHeader();
         header.setReorderingAllowed(false);
@@ -531,8 +528,8 @@ public class PengaturanPanel extends JPanel {
                 setBackground(table.getSelectionBackground());
                 setForeground(table.getSelectionForeground());
             } else {
-                setBackground(row % 2 == 1 ? TABLE_ZEBRA_BG : Color.WHITE);
-                setForeground(column == 0 || column == 1 ? UiTheme.TEXT_DARK : new Color(0x475569));
+                setBackground(row % 2 == 1 ? TABLE_ZEBRA_BG : UiTheme.CARD_BG);
+                setForeground(column == 0 || column == 1 ? UiTheme.TEXT_DARK : UiTheme.TEXT_SUBTLE);
             }
             setHorizontalAlignment(column == 1 ? SwingConstants.LEFT : SwingConstants.CENTER);
             setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));

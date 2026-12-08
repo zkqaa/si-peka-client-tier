@@ -42,7 +42,7 @@ public class MasterDataPanel extends JPanel {
         setOpaque(false);
         tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE,
                 FlatClientProperties.TABBED_PANE_TAB_TYPE_UNDERLINED);
-        tabs.putClientProperty(FlatClientProperties.STYLE, "tabHeight: 40; tabSelectionHeight: 3");
+        tabs.putClientProperty(FlatClientProperties.STYLE, "tabHeight: 40; tabSelectionHeight: 2");
         tabs.addTab("Cabang Game", cabangGameTab);
         tabs.addTab("Data Tim", timTab);
         tabs.addTab("Data Pemain (Roster)", pemainTab);

@@ -2,6 +2,8 @@ package com.sipeka.client.view;
 
 import com.sipeka.client.controller.ReportController;
 import com.sipeka.client.util.Session;
+import com.sipeka.client.util.UiTheme;
+import com.sipeka.client.view.component.PillLabel;
 import net.miginfocom.swing.MigLayout;
 
 import javax.swing.*;
@@ -27,6 +29,9 @@ public class ReportPanel extends JPanel {
     public static final String T_MLBB = "Polindra Esports League S1 (MLBB)";
     public static final String T_VALORANT = "Polindra Valorant Cup 2026";
     public static final int SLOT_PLAYOFFS = 4;
+
+    private static final Color CYAN_BADGE_BG = new Color(34, 211, 238, 26);
+    private static final Color CYAN_BADGE_BORDER = new Color(34, 211, 238, 72);
 
     // ===== KPI Labels =====
     private final JLabel lblMasuk = statValue();
@@ -67,7 +72,7 @@ public class ReportPanel extends JPanel {
     }
 
     private void initializeUI() {
-        setLayout(new MigLayout("fill, insets 20", "[grow]", "[grow]"));
+        setLayout(new MigLayout("fill, insets 16 24 22 24", "[0::, grow, fill]", "[0::, grow, fill]"));
         setBackground(CONTENT_BG);
 
         JTabbedPane tabs = UiKit.tabs();
@@ -79,7 +84,7 @@ public class ReportPanel extends JPanel {
     }
 
     private JPanel createArusKasTab() {
-        JPanel wrap = tabWrapper("[][][grow]");
+        JPanel wrap = tabWrapper("[][][180::, grow, fill]");
 
         arusKasModel = model(
                 new String[]{"Tanggal & Waktu", "No. Transaksi", "Kategori", "Jenis", "Metode",
@@ -92,22 +97,23 @@ public class ReportPanel extends JPanel {
         render(arusKasTable, badgeRenderer(), 3);
         render(arusKasTable, rupiahRenderer(false), 5, 6, 7);
         render(arusKasTable, rupiahRenderer(true), 8, 9);
-        widths(arusKasTable, 125, 150, 145, 85, 125, 105, 95, 100, 115, 120);
+        widths(arusKasTable, 145, 165, 160, 105, 140, 130, 120, 130, 140, 145);
 
-        JPanel filter = card("fillx, insets 14 18 14 18, gapx 8",
-                "[][80:105]14[][80:105]14[][80:95]14[][120:180]16[][]push", "[]");
-        filter.add(new JLabel("Periode:"));
-        filter.add(txtArusAwal, "growx");
-        filter.add(new JLabel("s.d."));
-        filter.add(txtArusAkhir, "growx");
-        filter.add(new JLabel("Jenis:"));
-        filter.add(cbArusJenis, "growx");
-        filter.add(new JLabel("Kategori:"));
-        filter.add(cbArusKategori, "growx");
-        filter.add(btnTerapkanFilter);
-        filter.add(btnResetFilter);
+        JPanel filter = card("fillx, insets 18 22 18 22, gapx 16, gapy 12",
+                "[0:135:, grow, fill][0:135:, grow, fill][0:130:, grow, fill][0:190:, grow 130, fill][pref!]",
+                "[bottom]");
+        filter.add(filterField("Periode Awal", txtArusAwal));
+        filter.add(filterField("Periode Akhir", txtArusAkhir));
+        filter.add(filterField("Jenis Transaksi", cbArusJenis));
+        filter.add(filterField("Kategori Kas", cbArusKategori));
 
-        JPanel summary = transparent("fillx, insets 0, gapx 14", "[grow,fill][grow,fill][grow,fill][grow,fill]", "[]");
+        JPanel filterActions = transparent("insets 0, gapx 10", "[pref!][pref!]", "[center]");
+        filterActions.add(btnTerapkanFilter, "h 38!");
+        filterActions.add(btnResetFilter, "h 38!");
+        filter.add(filterActions, "aligny bottom");
+
+        JPanel summary = transparent("fillx, insets 0, gapx 16",
+                "[0:100:, grow, fill][0:100:, grow, fill][0:100:, grow, fill][0:100:, grow, fill]", "[]");
         summary.add(statCard("Total Kas Masuk (Kotor)", lblMasuk, "Sesuai filter periode", GREEN));
         summary.add(statCard("Total Biaya Admin", lblAdmin, "Potongan metode pembayaran", AMBER));
         summary.add(statCard("Total Kas Keluar", lblKeluar, "Operasional & hadiah", RED));
@@ -116,43 +122,68 @@ public class ReportPanel extends JPanel {
         wrap.add(filter, "growx, wrap");
         wrap.add(summary, "growx, wrap");
         wrap.add(tableCard("Rekapitulasi Arus Kas Panitia",
-                "Khusus Bendahara & Admin • Saldo berjalan dihitung kronologis dari seluruh transaksi",
+                "Khusus Bendahara & Admin  •  Saldo berjalan dihitung kronologis dari seluruh transaksi",
                 arusKasTable, btnExportArusPdf), "grow");
         return wrap;
     }
 
     private JPanel createKompetisiTab() {
-        JPanel wrap = tabWrapper("[][][grow]");
+        JPanel wrap = tabWrapper("[][][180::, grow, fill]");
 
-        JPanel filter = card("fillx, insets 14 18 14 18, gapx 10", "[][260!]16[grow]", "[]");
-        filter.add(new JLabel("Turnamen:"));
-        filter.add(cbTurnamen, "growx");
-        filter.add(label("Format: Liga & Playoffs • Top " + SLOT_PLAYOFFS + " lolos Playoffs",
-                Font.PLAIN, 12, TEXT_MUTED));
+        JPanel filter = card("fillx, insets 18 22 18 22, gapx 20, gapy 10",
+                "[0:320:420, grow 60, fill][0::, grow 40]",
+                "[bottom]");
+        filter.add(filterField("Turnamen Kompetisi", cbTurnamen));
 
-        JPanel stats = transparent("fillx, insets 0, gapx 14", "[grow,fill][grow,fill][grow,fill][grow,fill]", "[]");
+        PillLabel formatBadge = new PillLabel("", SwingConstants.CENTER, 8, 16);
+        formatBadge.configure(
+                "Format: Liga & Playoffs  •  Top " + SLOT_PLAYOFFS + " Lolos Playoffs",
+                UiTheme.CYAN,
+                CYAN_BADGE_BG,
+                CYAN_BADGE_BORDER);
+        filter.add(formatBadge, "alignx right, aligny bottom, wmin 0");
+
+        JPanel stats = transparent("fillx, insets 0, gapx 16",
+                "[0:100:, grow, fill][0:100:, grow, fill][0:100:, grow, fill][0:100:, grow, fill]", "[]");
         stats.add(statCard("Jumlah Tim", lblJmlTim, "Tim pada klasemen", BLUE));
         stats.add(statCard("Total Pertandingan", lblJmlMatch, "Match tercatat", PURPLE));
         stats.add(statCard("Total Game Dimainkan", lblJmlGame, "Akumulasi game", AMBER));
         stats.add(statCard("Pemuncak Klasemen", lblPemuncak, "Unggulan #1 Playoffs", GREEN));
 
         JTable table = table(klasemenModel);
-        render(table, centerRenderer(), 0, 2, 3, 4, 5, 6, 7, 9);
+        render(table, centerRenderer(), 0, 2, 3, 4, 5, 6, 7);
         render(table, textRenderer(
                 v -> (Integer) v > 0 ? "+" + v : String.valueOf(v),
                 SwingConstants.CENTER,
                 v -> (Integer) v > 0 ? GREEN : (Integer) v < 0 ? RED : TEXT_DARK), 8);
+        render(table, boldCenterRenderer(), 9);
         render(table, badgeRenderer(), 10);
-        widths(table, 75, 170, 80, 55, 65, 60, 100, 90, 100, 55, 135);
+        widths(table, 95, 195, 100, 72, 85, 78, 120, 110, 120, 75, 165);
 
-        lblPemuncak.setFont(lblPemuncak.getFont().deriveFont(18f));
+        lblPemuncak.setFont(lblPemuncak.getFont().deriveFont(16f));
 
         wrap.add(filter, "growx, wrap");
         wrap.add(stats, "growx, wrap");
         wrap.add(tableCard("Klasemen Akhir Regular Season",
-                "Urutan: Poin → Selisih Game → Game Menang • Status kelolosan fase Playoffs",
+                "Urutan: Poin → Selisih Game → Game Menang  •  Status kelolosan fase Playoffs",
                 table, btnExportKompetisiPdf), "grow");
         return wrap;
+    }
+
+    private static JPanel filterField(String caption, JComponent input) {
+        JPanel box = transparent("wrap 1, fillx, insets 0, gapy 6", "[0::, grow, fill]", "[][]");
+        box.add(label(caption, Font.BOLD, 12, TEXT_MUTED), "wmin 0, growx");
+        box.add(input, "h 38!, wmin 60, growx");
+        return box;
+    }
+
+    private static javax.swing.table.TableCellRenderer boldCenterRenderer() {
+        javax.swing.table.TableCellRenderer base = centerRenderer();
+        return (t, v, sel, foc, r, c) -> {
+            Component comp = base.getTableCellRendererComponent(t, v, sel, foc, r, c);
+            comp.setFont(t.getFont().deriveFont(Font.BOLD));
+            return comp;
+        };
     }
 
     // ===== Delegasi reload untuk pemanggil luar (MainFrame / Realtime) =====

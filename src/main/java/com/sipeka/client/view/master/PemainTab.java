@@ -73,9 +73,9 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
         lblSearch.setForeground(UiTheme.TEXT_SUBTLE);
 
         toolbar.add(lblFilter);
-        toolbar.add(cmbFilterTim, "w 220!, h 34!");
-        toolbar.add(lblSearch, "gapleft 8");
-        toolbar.add(txtCari, "w 240::, h 34!, growx");
+        toolbar.add(cmbFilterTim, "w 220:250:280, h 36!");
+        toolbar.add(lblSearch, "gapleft 12");
+        toolbar.add(txtCari, "w 220::, h 36!, growx");
     }
 
     @Override

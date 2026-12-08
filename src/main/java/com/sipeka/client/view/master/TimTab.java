@@ -57,7 +57,7 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         form.addField("Nama Kapten", txtKapten);
         form.addField("Kontak WhatsApp / HP", txtKontak);
 
-        JPanel statusBadges = new JPanel(new MigLayout("insets 0, gapx 8", "[][]", "[center]"));
+        JPanel statusBadges = new JPanel(new MigLayout("insets 0, gapx 8", "[pref!][pref!]", "[center]"));
         statusBadges.setOpaque(false);
         statusBadges.add(lblStatusBayar);
         statusBadges.add(lblKelayakan);
@@ -79,9 +79,9 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         lblSearch.setForeground(UiTheme.TEXT_SUBTLE);
 
         toolbar.add(lblFilter);
-        toolbar.add(cmbFilterCabang, "w 210!, h 34!");
-        toolbar.add(lblSearch, "gapleft 8");
-        toolbar.add(txtCari, "w 240::, h 34!, growx");
+        toolbar.add(cmbFilterCabang, "w 220:250:280, h 36!");
+        toolbar.add(lblSearch, "gapleft 12");
+        toolbar.add(txtCari, "w 220::, h 36!, growx");
     }
 
     @Override
@@ -153,12 +153,12 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         if (lunas) {
             lblStatusBayar.configure(safeStatus, UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
         } else {
-            lblStatusBayar.configure(safeStatus, UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+            lblStatusBayar.configure(safeStatus, UiTheme.DANGER_SOFT, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
         }
         if (layak) {
             lblKelayakan.configure(kelayakanLabel(true), UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
         } else {
-            lblKelayakan.configure(kelayakanLabel(false), UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+            lblKelayakan.configure(kelayakanLabel(false), UiTheme.DANGER_SOFT, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
         }
     }
 

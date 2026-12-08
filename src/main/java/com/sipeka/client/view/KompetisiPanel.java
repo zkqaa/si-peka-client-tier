@@ -76,21 +76,21 @@ public class KompetisiPanel extends JPanel {
         "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"
     };
 
-    private static final Color KLASEMEN_HEADER_BG = new Color(0xF3F4F6);
-    private static final Color KLASEMEN_HEADER_FG = new Color(0x374151);
-    private static final Color KLASEMEN_BORDER = new Color(0xE5E7EB);
-    private static final Color KLASEMEN_PLAYOFF_BG = new Color(0xE8F5E9);
-    private static final Color KLASEMEN_PLAYOFF_FG = new Color(0x166534);
-    private static final Color KLASEMEN_ELIM_FG = new Color(0xB91C1C);
-    private static final Color KLASEMEN_POINT_RED = new Color(0xD32F2F);
-    private static final Color MATCH_ZEBRA_BG = new Color(0xF9FAFB);
-    private static final Color MATCH_HOVER_BG = new Color(0xEFF6FF);
-    private static final Color BADGE_SELESAI_BG = new Color(0xDCFCE7);
-    private static final Color BADGE_SELESAI_FG = new Color(0x166534);
-    private static final Color BADGE_LIVE_BG = new Color(0xFEE2E2);
-    private static final Color BADGE_LIVE_FG = new Color(0xB91C1C);
-    private static final Color BADGE_SCHEDULE_BG = new Color(0xDBEAFE);
-    private static final Color BADGE_SCHEDULE_FG = new Color(0x1D4ED8);
+    private static final Color KLASEMEN_HEADER_BG = UiTheme.TABLE_HEADER_BG;
+    private static final Color KLASEMEN_HEADER_FG = UiTheme.TEXT_SUBTLE;
+    private static final Color KLASEMEN_BORDER = UiTheme.TABLE_BORDER;
+    private static final Color KLASEMEN_PLAYOFF_BG = new Color(16, 185, 129, 22);
+    private static final Color KLASEMEN_PLAYOFF_FG = UiTheme.SUCCESS;
+    private static final Color KLASEMEN_ELIM_FG = UiTheme.DANGER_SOFT;
+    private static final Color KLASEMEN_POINT_RED = UiTheme.CYAN;
+    private static final Color MATCH_ZEBRA_BG = new Color(0x131B2E);
+    private static final Color MATCH_HOVER_BG = UiTheme.TABLE_ROW_HOVER;
+    private static final Color BADGE_SELESAI_BG = UiTheme.SUCCESS_BG;
+    private static final Color BADGE_SELESAI_FG = UiTheme.SUCCESS;
+    private static final Color BADGE_LIVE_BG = UiTheme.DANGER_BG;
+    private static final Color BADGE_LIVE_FG = UiTheme.DANGER;
+    private static final Color BADGE_SCHEDULE_BG = UiTheme.ACCENT_TINT;
+    private static final Color BADGE_SCHEDULE_FG = UiTheme.ACCENT_LIGHT;
 
     private final JLabel lblStatus = UiFactory.createMuted("Memuat data kompetisi...");
     private final JButton btnRefresh = UiFactory.createPrimaryButton("Muat Ulang Data");
@@ -141,7 +141,8 @@ public class KompetisiPanel extends JPanel {
 
     private JTabbedPane buildTabs() {
         JTabbedPane tabs = new JTabbedPane();
-        tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE, FlatClientProperties.TABBED_PANE_TAB_TYPE_CARD);
+        tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE, FlatClientProperties.TABBED_PANE_TAB_TYPE_UNDERLINED);
+        tabs.putClientProperty(FlatClientProperties.STYLE, "tabHeight: 40; tabSelectionHeight: 2");
         tabs.addTab("Fase Kompetisi", buildFaseTab());
         tabs.addTab("Pertandingan & Skor", buildPertandinganTab());
         tabs.addTab("Klasemen & Bracket", buildKlasemenBracketTab());
@@ -163,7 +164,7 @@ public class KompetisiPanel extends JPanel {
     private JPanel buildPertandinganTab() {
         JPanel card = UiFactory.createCard(new MigLayout("fill, insets 16 18 16 18, gapy 12", "[grow,fill]", "[][grow,fill]"));
 
-        JPanel toolbar = new JPanel(new MigLayout("fillx, insets 0", "[grow][][][]", "[]"));
+        JPanel toolbar = new JPanel(new MigLayout("fillx, insets 0, gapx 12", "[0::, grow, fill][pref!][150:180:210, fill][pref!]", "[center]"));
         toolbar.setOpaque(false);
 
         boolean isPeserta = Session.getRole() != null && Session.getRole().toLowerCase().contains("peserta");
@@ -171,14 +172,14 @@ public class KompetisiPanel extends JPanel {
 
         toolbar.add(UiFactory.createLabel("Jadwal & Skor Pertandingan", "h4", UiTheme.TEXT_DARK), "growx");
         toolbar.add(UiFactory.createMuted("Filter Status:"));
-        toolbar.add(cbFilterStatus);
+        toolbar.add(cbFilterStatus, "h 36!");
         if (!isPeserta) {
-            toolbar.add(btnUpdateSkor);
+            toolbar.add(btnUpdateSkor, "h 36!");
         }
 
         JScrollPane matchScroll = new JScrollPane(tblMatch);
         matchScroll.setBorder(BorderFactory.createLineBorder(KLASEMEN_BORDER));
-        matchScroll.getViewport().setBackground(Color.WHITE);
+        matchScroll.getViewport().setBackground(UiTheme.CARD_BG);
 
         card.add(toolbar, "growx, wrap");
         card.add(matchScroll, "grow");
@@ -200,15 +201,18 @@ public class KompetisiPanel extends JPanel {
         titleBox.add(lblKlasemenSubtitle);
 
         txtCariKlasemen.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        JPanel searchBar = new JPanel(new MigLayout("fillx, insets 0, gapx 8", "[grow,fill][220!][][]", "[]"));
+        JPanel searchBar = new JPanel(new MigLayout(
+                "fillx, insets 0, gapx 12",
+                "[0::, grow, fill][250:290:340, fill][pref!][pref!]",
+                "[center]"));
         searchBar.setOpaque(false);
-        searchBar.add(txtCariKlasemen, "growx");
-        searchBar.add(cbFilterTurnamen, "growx");
-        searchBar.add(btnCariKlasemen);
-        searchBar.add(btnResetKlasemen);
+        searchBar.add(txtCariKlasemen, "h 36!");
+        searchBar.add(cbFilterTurnamen, "h 36!");
+        searchBar.add(btnCariKlasemen, "h 36!");
+        searchBar.add(btnResetKlasemen, "h 36!");
 
         klasemenTableBox = new JPanel(new BorderLayout());
-        klasemenTableBox.setBackground(Color.WHITE);
+        klasemenTableBox.setBackground(UiTheme.CARD_BG);
         klasemenTableBox.setBorder(BorderFactory.createLineBorder(KLASEMEN_BORDER));
         klasemenTableBox.add(tblKlasemen.getTableHeader(), BorderLayout.NORTH);
         klasemenTableBox.add(tblKlasemen, BorderLayout.CENTER);
@@ -223,7 +227,7 @@ public class KompetisiPanel extends JPanel {
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         bracketScroll.setBorder(BorderFactory.createEmptyBorder());
         bracketScroll.getHorizontalScrollBar().setUnitIncrement(16);
-        bracketScroll.getViewport().setBackground(Color.WHITE);
+        bracketScroll.getViewport().setBackground(UiTheme.CARD_BG);
         bracketScroll.setWheelScrollingEnabled(false);
         bracketCard.add(bracketScroll, "grow");
 
@@ -381,13 +385,14 @@ public class KompetisiPanel extends JPanel {
         });
         cbStatus.setSelectedItem(entry.getStatusMatch());
 
-        JPanel form = new JPanel(new MigLayout("wrap 2, insets 8", "[][120!]", "[]6[]6[]"));
+        JPanel form = new JPanel(new MigLayout("wrap 2, insets 8, gapx 14, gapy 10", "[pref!][160!, fill]", "[center][center][center]"));
+        form.setOpaque(false);
         form.add(new JLabel("Skor " + safe(entry.getNamaTimA()) + ":"));
-        form.add(spA, "growx");
+        form.add(spA, "h 34!");
         form.add(new JLabel("Skor " + safe(entry.getNamaTimB()) + ":"));
-        form.add(spB, "growx");
+        form.add(spB, "h 34!");
         form.add(new JLabel("Status Match:"));
-        form.add(cbStatus, "growx");
+        form.add(cbStatus, "h 34!");
 
         int res = JOptionPane.showConfirmDialog(this, form, "Update Skor — " + safe(entry.getKodeMatch()),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -473,7 +478,7 @@ public class KompetisiPanel extends JPanel {
         table.setShowHorizontalLines(true);
         table.setGridColor(KLASEMEN_BORDER);
         table.setIntercellSpacing(new Dimension(0, 1));
-        table.setBackground(Color.WHITE);
+        table.setBackground(UiTheme.CARD_BG);
 
         JTableHeader header = table.getTableHeader();
         header.setReorderingAllowed(false);
@@ -579,7 +584,7 @@ public class KompetisiPanel extends JPanel {
         if (viewRow == hoveredMatchRow) {
             return MATCH_HOVER_BG;
         }
-        return viewRow % 2 == 1 ? MATCH_ZEBRA_BG : Color.WHITE;
+        return viewRow % 2 == 1 ? MATCH_ZEBRA_BG : UiTheme.CARD_BG;
     }
 
     private static final class MatchHeaderRenderer extends DefaultTableCellRenderer {
@@ -635,20 +640,20 @@ public class KompetisiPanel extends JPanel {
                         setFont(base.deriveFont(Font.BOLD, 12.5f));
                     }
                     case 3 -> {
-                        setForeground(winA ? UiTheme.TEXT_DARK : (winB ? new Color(0x64748B) : new Color(0x1E293B)));
+                        setForeground(winA ? UiTheme.TEXT_DARK : (winB ? UiTheme.TEXT_MUTED : UiTheme.TABLE_TEXT));
                         setFont(base.deriveFont(winA ? Font.BOLD : Font.PLAIN, 13f));
                     }
                     case 4 -> {
-                        setForeground(live ? KLASEMEN_POINT_RED : ("vs".equals(String.valueOf(value))
-                                ? new Color(0x64748B) : UiTheme.TEXT_DARK));
+                        setForeground(live ? UiTheme.DANGER : ("vs".equals(String.valueOf(value))
+                                ? UiTheme.TEXT_MUTED : UiTheme.TEXT_DARK));
                         setFont(base.deriveFont(Font.BOLD, 13f));
                     }
                     case 5 -> {
-                        setForeground(winB ? UiTheme.TEXT_DARK : (winA ? new Color(0x64748B) : new Color(0x1E293B)));
+                        setForeground(winB ? UiTheme.TEXT_DARK : (winA ? UiTheme.TEXT_MUTED : UiTheme.TABLE_TEXT));
                         setFont(base.deriveFont(winB ? Font.BOLD : Font.PLAIN, 13f));
                     }
                     default -> {
-                        setForeground(new Color(0x475569));
+                        setForeground(UiTheme.TEXT_SUBTLE);
                         setFont(base.deriveFont(Font.PLAIN, 12.5f));
                     }
                 }
@@ -751,7 +756,7 @@ public class KompetisiPanel extends JPanel {
         table.setShowHorizontalLines(true);
         table.setGridColor(KLASEMEN_BORDER);
         table.setIntercellSpacing(new Dimension(0, 1));
-        table.setBackground(Color.WHITE);
+        table.setBackground(UiTheme.CARD_BG);
 
         JTableHeader header = table.getTableHeader();
         header.setReorderingAllowed(false);
@@ -814,7 +819,7 @@ public class KompetisiPanel extends JPanel {
             if (isSelected) {
                 setBackground(table.getSelectionBackground());
             } else {
-                setBackground(lolosPlayoffs ? KLASEMEN_PLAYOFF_BG : Color.WHITE);
+                setBackground(lolosPlayoffs ? KLASEMEN_PLAYOFF_BG : UiTheme.CARD_BG);
             }
 
             Font base = table.getFont();
@@ -843,7 +848,7 @@ public class KompetisiPanel extends JPanel {
                         setFont(base.deriveFont(Font.BOLD, 12f));
                     }
                     default -> {
-                        setForeground(new Color(0x334155));
+                        setForeground(UiTheme.TEXT_SUBTLE);
                         setFont(base.deriveFont(Font.PLAIN, 13f));
                     }
                 }

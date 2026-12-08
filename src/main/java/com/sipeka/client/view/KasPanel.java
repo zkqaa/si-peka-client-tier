@@ -106,15 +106,17 @@ public class KasPanel extends JPanel {
         JPanel wrap = tabWrapper("[][grow]");
         spMetodePersen.setEditor(new JSpinner.NumberEditor(spMetodePersen, "0.00"));
 
-        JPanel form = card("fillx, insets 14 18 14 18, gapx 10", "[][grow][][90!][][110!]16[][]", "[]");
+        JPanel form = card("fillx, insets 14 18 14 18, gapx 10",
+                "[pref!][0::, grow, fill]14[pref!][105:120:135, fill]14[pref!][125:140:155, fill]16[pref!][pref!]",
+                "[center]");
         form.add(new JLabel("Nama Metode:"));
-        form.add(txtMetodeNama, "growx");
+        form.add(txtMetodeNama, "h 36!");
         form.add(new JLabel("Beban Admin (%):"));
-        form.add(spMetodePersen, "growx");
+        form.add(spMetodePersen, "h 36!");
         form.add(new JLabel("Status:"));
-        form.add(cbMetodeStatus, "growx");
-        form.add(btnTambahMetode);
-        form.add(btnHapusMetode);
+        form.add(cbMetodeStatus, "h 36!");
+        form.add(btnTambahMetode, "h 36!");
+        form.add(btnHapusMetode, "h 36!");
 
         metodeTable = table(metodeModel);
         render(metodeTable, centerRenderer(), 0);
@@ -132,15 +134,17 @@ public class KasPanel extends JPanel {
     private JPanel createKategoriTab() {
         JPanel wrap = tabWrapper("[][grow]");
 
-        JPanel form = card("fillx, insets 14 18 14 18, gapx 10", "[][grow][][100!][][grow]16[][]", "[]");
+        JPanel form = card("fillx, insets 14 18 14 18, gapx 10",
+                "[pref!][140::, grow, fill]14[pref!][115:130:145, fill]14[pref!][160::, grow, fill]16[pref!][pref!]",
+                "[center]");
         form.add(new JLabel("Nama Kategori:"));
-        form.add(txtKategoriNama, "growx");
+        form.add(txtKategoriNama, "h 36!");
         form.add(new JLabel("Jenis:"));
-        form.add(cbKategoriJenis, "growx");
+        form.add(cbKategoriJenis, "h 36!");
         form.add(new JLabel("Keterangan:"));
-        form.add(txtKategoriKet, "growx");
-        form.add(btnTambahKategori);
-        form.add(btnHapusKategori);
+        form.add(txtKategoriKet, "h 36!");
+        form.add(btnTambahKategori, "h 36!");
+        form.add(btnHapusKategori, "h 36!");
 
         kategoriTable = table(kategoriModel);
         render(kategoriTable, centerRenderer(), 0, 4);
@@ -156,7 +160,8 @@ public class KasPanel extends JPanel {
     private JPanel createValidasiTab() {
         JPanel wrap = tabWrapper("[][][grow]");
 
-        JPanel stats = transparent("fillx, insets 0, gapx 14", "[grow,fill][grow,fill][grow,fill][grow,fill]", "[]");
+        JPanel stats = transparent("fillx, insets 0, gapx 14",
+                "[0::, grow, fill, sg kpi][0::, grow, fill, sg kpi][0::, grow, fill, sg kpi][0::, grow, fill, sg kpi]", "[]");
         stats.add(statCard("Total Pengajuan", lblValTotal, "Bukti pembayaran registrasi", BLUE));
         stats.add(statCard("Tervalidasi", lblValOk, "Status tim otomatis LUNAS", GREEN));
         stats.add(statCard("Menunggu Validasi", lblValWait, "Perlu dicek bendahara", AMBER));
@@ -168,11 +173,11 @@ public class KasPanel extends JPanel {
         render(validasiTable, badgeRenderer(), 7);
         widths(validasiTable, 45, 150, 160, 80, 150, 110, 110, 125, 100);
 
-        JPanel action = card("fillx, insets 12 18 12 18, gapx 10", "[grow][][]", "[]");
+        JPanel action = card("fillx, insets 12 18 12 18, gapx 12", "[0::, grow, fill][pref!][pref!]", "[center]");
         action.add(label("Pilih baris PENDING/MENUNGGU lalu klik Validasi: tim otomatis LUNAS & kas masuk tercatat.",
                 Font.PLAIN, 12, TEXT_MUTED), "growx, wmin 0");
-        action.add(btnValidasi);
-        action.add(btnTolak);
+        action.add(btnValidasi, "h 36!");
+        action.add(btnTolak, "h 36!");
 
         wrap.add(stats, "growx, wrap");
         wrap.add(action, "growx, wrap");
@@ -184,24 +189,27 @@ public class KasPanel extends JPanel {
     private JPanel createKasTransaksiTab() {
         JPanel wrap = tabWrapper("[][][grow]");
 
-        JPanel stats = transparent("fillx, insets 0, gapx 14", "[grow,fill][grow,fill][grow,fill]", "[]");
+        JPanel stats = transparent("fillx, insets 0, gapx 14",
+                "[0::, grow, fill, sg kpi][0::, grow, fill, sg kpi][0::, grow, fill, sg kpi]", "[]");
         stats.add(statCard("Total Kas Masuk", lblKasMasuk, "Registrasi, sponsorship & saldo awal", GREEN));
         stats.add(statCard("Total Kas Keluar + Biaya Admin", lblKasKeluar, "Operasional, hadiah & potongan admin", RED));
         stats.add(statCard("Saldo Kas Bersih", lblKasSaldo, "Khusus panitia (akses kas)", BLUE));
 
-        JPanel form = card("fillx, insets 14 18 14 18, gapx 10, gapy 10", "[][grow][][grow][][grow]", "[][]");
+        JPanel form = card("fillx, insets 16 18 16 18, gapx 12, gapy 10",
+                "[pref!][0::, grow, fill]14[pref!][0::, grow, fill]14[pref!][0::, grow, fill]",
+                "[center][center][center]");
         form.add(new JLabel("Tanggal:"));
-        form.add(txtKasTanggal, "growx");
+        form.add(txtKasTanggal, "h 36!");
         form.add(new JLabel("Kategori:"));
-        form.add(cbKasKategori, "growx");
+        form.add(cbKasKategori, "h 36!");
         form.add(new JLabel("Metode:"));
-        form.add(cbKasMetode, "growx, wrap");
+        form.add(cbKasMetode, "h 36!, wrap");
         form.add(new JLabel("Keterangan:"));
-        form.add(txtKasKet, "span 3, growx");
+        form.add(txtKasKet, "span 3, h 36!");
         form.add(new JLabel("Nominal (Rp):"));
-        form.add(txtKasNominal, "growx, split 3");
-        form.add(btnSimpanKas);
-        form.add(btnHapusKas);
+        form.add(txtKasNominal, "h 36!, wrap");
+        form.add(btnSimpanKas, "span 6, split 2, alignx right, h 36!");
+        form.add(btnHapusKas, "h 36!");
 
         kasTable = table(kasModel);
         render(kasTable, centerRenderer(), 0, 2);

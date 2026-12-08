@@ -20,9 +20,9 @@ import java.awt.Cursor;
 import java.util.List;
 
 /**
- * View dasar untuk satu tab CRUD (pola MVC murni) bergaya web dashboard SaaS:
- * kartu putih bersih dengan border halus, form top-aligned, tombol aksi berwarna semantik,
- * toolbar pencarian/filter, JTable modern (36px row, hover #EFF6FF, pill status), dan status bar.
+ * View dasar untuk satu tab CRUD (pola MVC murni) bertema Dark Esports:
+ * kartu #111827 ber-radius 12px dengan border halus, form top-aligned, tombol semantik,
+ * toolbar pencarian/filter, JTable modern, dan status bar.
  * <p>
  * Kelas ini sama sekali tidak memanggil API, Service, maupun SwingWorker.
  *
@@ -31,13 +31,13 @@ import java.util.List;
 public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private static final String CARD_LAYOUT = "fill, wrap 1, insets 22 24 18 24, gapy 12, hidemode 3";
-    private static final String CARD_COLUMNS = "[grow,fill]";
-    private static final String CARD_ROWS = "[][][][][][grow,fill][]";
+    private static final String CARD_LAYOUT = "fill, wrap 1, insets 24, gapy 16, hidemode 3";
+    private static final String CARD_COLUMNS = "[0::, grow, fill]";
+    private static final String CARD_ROWS = "[][][][][][180::, grow, fill][]";
 
     private FormPanel formPanel;
     private final CrudButtonBar buttonBar = new CrudButtonBar();
-    private final JPanel toolbarPanel = new JPanel(new MigLayout("fillx, insets 8 12 8 12, gapx 10"));
+    private final JPanel toolbarPanel = new JPanel(new MigLayout("fillx, insets 10 14 10 14, gapx 10"));
     private final ReadOnlyTableModel tableModel;
     private final JTable table;
     private final JLabel lblTitle;
@@ -52,17 +52,17 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
         this.tableModel = new ReadOnlyTableModel(columns);
         this.table = new JTable(tableModel);
         this.lblTitle = UiFactory.createTitle(title);
-        this.lblSubtitle = UiFactory.createMuted(subtitle);
+        this.lblSubtitle = UiFactory.createSubtitle(subtitle);
     }
 
     protected void initializeUI() {
-        setLayout(new MigLayout("fill, insets 14 4 4 4", "[grow,fill]", "[grow,fill]"));
+        setLayout(new MigLayout("fill, insets 16 4 4 4", "[0::, grow, fill]", "[grow, fill]"));
         setOpaque(false);
 
         formPanel = createFormPanel();
         buildForm(formPanel);
 
-        toolbarPanel.setBackground(UiTheme.BG_LIGHT);
+        toolbarPanel.setBackground(UiTheme.SURFACE_MUTED);
         toolbarPanel.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER));
         buildToolbar(toolbarPanel);
         toolbarPanel.setVisible(toolbarPanel.getComponentCount() > 0);
@@ -78,7 +78,7 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
         lblStatus.setFont(UiTheme.FONT_SMALL);
         lblStatus.setForeground(UiTheme.TEXT_MUTED);
 
-        JPanel headerBox = new JPanel(new MigLayout("wrap 1, insets 0, gapy 2", "[grow,fill]"));
+        JPanel headerBox = new JPanel(new MigLayout("wrap 1, insets 0, gapy 4", "[0::, grow, fill]"));
         headerBox.setOpaque(false);
         headerBox.add(lblTitle);
         headerBox.add(lblSubtitle);

@@ -70,7 +70,7 @@ public final class UserTab extends AbstractCrudTab<User> {
         lblSearch.setFont(UiTheme.FONT_SMALL_BOLD);
         lblSearch.setForeground(UiTheme.TEXT_SUBTLE);
         toolbar.add(lblSearch);
-        toolbar.add(txtCari, "w 320::, h 34!, growx");
+        toolbar.add(txtCari, "w 260::, h 36!, growx");
     }
 
     @Override

@@ -9,6 +9,7 @@ import com.sipeka.client.util.ErrorHandler;
 import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.view.component.PillLabel;
+import com.sipeka.client.view.component.SidebarPanel;
 import com.sipeka.client.view.component.UiFactory;
 import com.sipeka.client.worker.ApiWorker;
 import net.miginfocom.swing.MigLayout;
@@ -27,21 +28,25 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RadialGradientPaint;
+import java.awt.RenderingHints;
+import java.awt.geom.Point2D;
 import java.net.HttpURLConnection;
 import java.util.Arrays;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Halaman login bergaya web SaaS modern:
- * kartu putih bersih di tengah kanvas #F8FAFC dengan border halus #E2E8F0,
- * branding SI-PEKA yang tegas, input tinggi 38px, serta tombol Login full-width biru.
+ * Halaman login Dark Esports:
+ * kanvas #0a0e1a dengan pendar ambient Indigo/Cyan lembut, kartu #111827 di tengah,
+ * logo SI-PEKA dengan gradient Indigo → Cyan, input gelap fokus #6366f1, dan tombol gradient.
  */
 public class LoginFrame extends JFrame {
     private static final long serialVersionUID = 1L;
     private static final Logger LOGGER = Logger.getLogger(LoginFrame.class.getName());
 
-    private static final String CARD_STYLE = "arc: 16; border: 1,1,1,1,#E2E8F0,1,16";
     private static final String BTN_LOGIN_TEXT = "Masuk ke Dashboard";
 
     private final transient AuthService authService = new AuthService();
@@ -59,12 +64,11 @@ public class LoginFrame extends JFrame {
     private void initializeUI() {
         setTitle("Masuk — SI-PEKA");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(940, 620);
+        setSize(960, 640);
         setMinimumSize(new Dimension(520, 560));
         setLocationRelativeTo(null);
 
-        JPanel canvas = new JPanel(new MigLayout("fill, wrap 1, insets 24", "[grow,center]", "push[]16[]push"));
-        canvas.setBackground(UiTheme.BG_LIGHT);
+        JPanel canvas = new EsportsCanvasPanel();
         canvas.add(buildLoginCard(), "w 420!");
         canvas.add(UiFactory.createMuted("Polindra Esports League • Sistem Pengelolaan Kompetisi & Kas 2026"));
         setContentPane(canvas);
@@ -81,22 +85,22 @@ public class LoginFrame extends JFrame {
     }
 
     private JPanel buildLoginCard() {
-        JPanel card = new JPanel(new MigLayout("wrap 1, fillx, insets 36 36 30 36, gapy 6", "[grow,fill]"));
-        card.setBackground(UiTheme.CARD_BG);
-        card.putClientProperty(FlatClientProperties.STYLE, CARD_STYLE);
+        JPanel card = UiFactory.createCard(new MigLayout("wrap 1, fillx, insets 36 36 30 36, gapy 6", "[0::, grow, fill]"));
 
         PillLabel brandIcon = new PillLabel("SP", SwingConstants.CENTER, 0, 0);
         brandIcon.setArc(14);
         brandIcon.setFont(new Font(UiTheme.FONT_FAMILY, Font.BOLD, 17));
-        brandIcon.configure("SP", Color.WHITE, UiTheme.ACCENT, UiTheme.ACCENT);
+        brandIcon.configureGradient("SP", Color.WHITE, UiTheme.ACCENT, UiTheme.CYAN,
+                new Color(99, 102, 241, 128), 1.5f);
 
-        JLabel lblBrand = new JLabel("SI-PEKA", SwingConstants.CENTER);
-        lblBrand.setFont(new Font(UiTheme.FONT_FAMILY, Font.BOLD, 24));
-        lblBrand.setForeground(UiTheme.TEXT_DARK);
+        SidebarPanel.GradientLogoLabel lblBrand = new SidebarPanel.GradientLogoLabel(
+                "SI-PEKA", new Font(UiTheme.FONT_FAMILY, Font.BOLD, 26));
+        lblBrand.setHorizontalAlignment(SwingConstants.CENTER);
+        lblBrand.setPreferredSize(new Dimension(220, 34));
 
         JLabel lblSubtitle = new JLabel("Masuk untuk mengelola kompetisi esports & buku kas", SwingConstants.CENTER);
         lblSubtitle.setFont(UiTheme.FONT_BODY);
-        lblSubtitle.setForeground(UiTheme.TEXT_MUTED);
+        lblSubtitle.setForeground(UiTheme.TEXT_SUBTLE);
 
         JSeparator separator = new JSeparator();
         separator.setForeground(UiTheme.BORDER);
@@ -109,14 +113,14 @@ public class LoginFrame extends JFrame {
 
         lblStatus.setFont(UiTheme.FONT_SMALL);
 
-        card.add(brandIcon, "w 46!, h 46!, alignx center, gapbottom 6");
+        card.add(brandIcon, "w 48!, h 48!, alignx center, gapbottom 6");
         card.add(lblBrand, "alignx center");
         card.add(lblSubtitle, "alignx center, gapbottom 10");
         card.add(separator, "gapy 4 10");
         card.add(lblUser);
-        card.add(txtUsername, "h 38!, gapbottom 6");
+        card.add(txtUsername, "h 38!, gapbottom 8");
         card.add(lblPass);
-        card.add(txtPassword, "h 38!, gapbottom 12");
+        card.add(txtPassword, "h 38!, gapbottom 14");
         card.add(btnLogin, "h 40!, growx");
         card.add(lblStatus, "gapy 8 0, growx");
         return card;
@@ -213,5 +217,44 @@ public class LoginFrame extends JFrame {
     private void showStatus(String message, Color color) {
         lblStatus.setText(message);
         lblStatus.setForeground(color);
+    }
+
+    /** Kanvas #0a0e1a dengan pendar ambient Indigo & Cyan sangat lembut di latar belakang. */
+    private static final class EsportsCanvasPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
+
+        EsportsCanvasPanel() {
+            super(new MigLayout("fill, wrap 1, insets 24", "[grow, center]", "push[]16[]push"));
+            setBackground(UiTheme.BG_LIGHT);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int w = getWidth();
+                int h = getHeight();
+                if (w > 40 && h > 40) {
+                    float radius = Math.max(w, h) * 0.45f;
+                    g2.setPaint(new RadialGradientPaint(
+                            new Point2D.Float(w * 0.28f, h * 0.25f),
+                            radius,
+                            new float[]{0.0f, 1.0f},
+                            new Color[]{new Color(99, 102, 241, 26), new Color(10, 14, 26, 0)}));
+                    g2.fillRect(0, 0, w, h);
+
+                    g2.setPaint(new RadialGradientPaint(
+                            new Point2D.Float(w * 0.75f, h * 0.78f),
+                            radius,
+                            new float[]{0.0f, 1.0f},
+                            new Color[]{new Color(34, 211, 238, 18), new Color(10, 14, 26, 0)}));
+                    g2.fillRect(0, 0, w, h);
+                }
+            } finally {
+                g2.dispose();
+            }
+        }
     }
 }

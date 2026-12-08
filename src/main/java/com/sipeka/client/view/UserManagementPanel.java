@@ -37,7 +37,7 @@ public class UserManagementPanel extends JPanel {
         setOpaque(false);
         tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE,
                 FlatClientProperties.TABBED_PANE_TAB_TYPE_UNDERLINED);
-        tabs.putClientProperty(FlatClientProperties.STYLE, "tabHeight: 40; tabSelectionHeight: 3");
+        tabs.putClientProperty(FlatClientProperties.STYLE, "tabHeight: 40; tabSelectionHeight: 2");
         tabs.addTab("Role & Hak Akses", roleTab);
         tabs.addTab("Data User", userTab);
         add(tabs);
