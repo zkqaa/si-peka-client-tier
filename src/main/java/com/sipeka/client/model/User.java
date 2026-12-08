@@ -3,11 +3,11 @@ package com.sipeka.client.model;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * Entitas tabel user. Field password hanya dikirim (tidak pernah ditampilkan);
+ * Entitas tabel user (/api/user). Field password hanya dikirim (tidak pernah ditampilkan);
  * bernilai null = tidak diubah (Gson tidak menyerialisasi field null).
  */
 public class User implements Identifiable {
-    @SerializedName("id_user")
+    @SerializedName(value = "id", alternate = {"id_user"})
     private int id;
 
     @SerializedName("id_role")
@@ -22,7 +22,7 @@ public class User implements Identifiable {
     @SerializedName("password")
     private String password;
 
-    @SerializedName("nama_lengkap")
+    @SerializedName(value = "nama", alternate = {"nama_lengkap"})
     private String namaLengkap;
 
     @SerializedName("email")

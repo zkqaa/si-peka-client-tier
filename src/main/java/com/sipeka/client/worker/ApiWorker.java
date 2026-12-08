@@ -53,9 +53,14 @@ public class ApiWorker<T> extends SwingWorker<T, Void> {
             onSuccess.accept(get());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            System.err.println("[ApiWorker] Proses API terinterupsi: " + e.getMessage());
+            e.printStackTrace();
             onError.accept(e);
         } catch (ExecutionException e) {
-            onError.accept(unwrapCause(e));
+            Exception cause = unwrapCause(e);
+            System.err.println("[ApiWorker] Request API gagal: " + cause.getMessage());
+            cause.printStackTrace();
+            onError.accept(cause);
         }
     }
 

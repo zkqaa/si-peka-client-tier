@@ -1,11 +1,15 @@
 package com.sipeka.client.view;
 
+import com.sipeka.client.App;
 import com.sipeka.client.api.ApiClient;
+import com.sipeka.client.api.RealtimeClient;
+import com.sipeka.client.util.ErrorHandler;
 import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
-import com.sipeka.client.view.component.ModulePlaceholderPanel;
+import com.sipeka.client.view.component.PillLabel;
 import com.sipeka.client.view.component.SidebarPanel;
 import com.sipeka.client.view.component.UiFactory;
+import com.sipeka.client.worker.ApiWorker;
 import net.miginfocom.swing.MigLayout;
 
 import javax.swing.BorderFactory;
@@ -14,22 +18,37 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.Locale;
 
 /**
- * Frame utama: sidebar (navigasi) + header + konten CardLayout.
- * MainFrame hanya merangkai modul; logika tiap modul ada di panelnya masing-masing (SRP).
+ * Frame utama aplikasi SI-PEKA bergaya web dashboard SaaS:
+ * sidebar gelap elegan (#0F172A) dengan ikon vektor, topbar elastis yang tidak pernah terpotong,
+ * pill status koneksi ("Online" / "Offline"), chip info user login, serta listener WebSocket realtime.
  */
 public class MainFrame extends JFrame {
     private static final long serialVersionUID = 1L;
 
+    private static final int HEADER_HEIGHT = 66;
+
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel contentPanel = new JPanel(cardLayout);
-    private final JLabel lblTitle = UiFactory.createLabel(" ", "h3", UiTheme.TEXT_DARK);
-    private final JLabel lblServerStatus = new JLabel();
+    private final JLabel lblTitle = UiFactory.createPageTitle("Dashboard Utama");
+    private final JLabel lblBreadcrumb = UiFactory.createMuted("SI-PEKA  /  Dashboard");
+    private final PillLabel lblServerStatus = new PillLabel("● Memeriksa...");
     private final SidebarPanel sidebar = new SidebarPanel(Session.hasAksesKas());
+
+    private final DashboardPanel dashboardPanel = new DashboardPanel();
+    private final KompetisiPanel kompetisiPanel = new KompetisiPanel();
+    private final ReportPanel reportPanel = new ReportPanel();
+    private PengaturanPanel pengaturanPanel;
+    private KasPanel kasPanel;
+    private transient RealtimeClient realtimeClient;
 
     public MainFrame() {
         initializeUI();
@@ -41,55 +60,132 @@ public class MainFrame extends JFrame {
         setTitle("SI-PEKA — Sistem Pengelolaan Kompetisi Esports & Kas");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1280, 760);
-        setMinimumSize(new Dimension(1024, 640));
+        setMinimumSize(new Dimension(1024, 650));
         setLocationRelativeTo(null);
-        setLayout(new MigLayout("fill, insets 0, gap 0", "[240!][grow,fill]", "[grow,fill]"));
-        add(sidebar);
-        add(buildRightArea());
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
+
+        setLayout(new BorderLayout(0, 0));
+        add(sidebar, BorderLayout.WEST);
+        add(buildRightArea(), BorderLayout.CENTER);
     }
 
     private void setupEventHandlers() {
         sidebar.setOnMenuSelected(this::showMenu);
         sidebar.setOnLogout(this::logout);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                stopRealtime();
+            }
+        });
     }
 
     private void loadInitialData() {
         showMenu(AppMenu.DASHBOARD);
         updateServerStatus();
+        if (!Session.isOfflineMode()) {
+            startRealtime();
+        }
     }
 
     private JPanel buildRightArea() {
-        JPanel right = new JPanel(new MigLayout("fill, wrap 1, insets 0, gap 0", "[grow,fill]", "[60!][grow,fill]"));
+        JPanel right = new JPanel(new BorderLayout(0, 0));
         right.setBackground(UiTheme.BG_LIGHT);
         contentPanel.setOpaque(false);
+        contentPanel.setMinimumSize(new Dimension(0, 0));
         registerModules();
-        right.add(buildHeader());
-        right.add(contentPanel);
+        right.add(buildHeader(), BorderLayout.NORTH);
+        right.add(contentPanel, BorderLayout.CENTER);
         return right;
     }
 
     private JPanel buildHeader() {
-        JPanel header = new JPanel(new MigLayout("fill, insets 0 24 0 24", "[grow][]", "[center]"));
-        header.setBackground(Color.WHITE);
+        JPanel header = new JPanel(new MigLayout(
+                "fill, insets 0 24 0 24, gapx 14",
+                "[0::, grow, fill][pref!][pref!]",
+                "[center]"));
+        header.setBackground(UiTheme.CARD_BG);
         header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER));
-        lblServerStatus.putClientProperty("FlatLaf.styleClass", "medium");
-        header.add(lblTitle);
+        header.setPreferredSize(new Dimension(0, HEADER_HEIGHT));
+
+        JPanel titleStack = new JPanel(new MigLayout("wrap 1, insets 0, gapy 1", "[0::, grow, fill]"));
+        titleStack.setOpaque(false);
+        titleStack.add(lblTitle);
+        titleStack.add(lblBreadcrumb);
+
+        header.add(titleStack);
         header.add(lblServerStatus);
+        header.add(buildHeaderUserChip());
         return header;
     }
 
-    /** Pemanggilan panel tiap PIC (cukup 1 baris per modul). */
-    private void registerModules() {
-        registerModule(AppMenu.DASHBOARD, new DashboardPanel());
-        registerModule(AppMenu.USER, new UserManagementPanel());
-        registerModule(AppMenu.MASTER, new MasterDataPanel());
-        registerModule(AppMenu.KOMPETISI, new ModulePlaceholderPanel("3. Kompetisi", "Alexander Raynanda Wibowo"));
-        registerModule(AppMenu.PENGATURAN, new ModulePlaceholderPanel("4. Pengaturan", "Alexander Raynanda Wibowo"));
-        if (Session.hasAksesKas()) {
-            // Panel kas tidak dibuat sama sekali untuk role tanpa akses kas
-            registerModule(AppMenu.KAS, new ModulePlaceholderPanel("5. Transaksi & Kas", "Muhammad Azka Syamil Jundulloh"));
+    private JPanel buildHeaderUserChip() {
+        String nama = Session.getNama() != null ? Session.getNama() : "Pengguna";
+        String role = Session.getRole() != null ? Session.getRole() : "Panitia";
+
+        JPanel chip = new JPanel(new MigLayout("insets 4 4 4 12, gapx 10", "[32!][pref!]", "[center]"));
+        chip.setOpaque(false);
+        chip.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, UiTheme.BORDER));
+
+        String initials = extractInitials(nama);
+        PillLabel avatar = new PillLabel(initials, SwingConstants.CENTER, 0, 0);
+        avatar.setArc(999);
+        avatar.configure(initials, UiTheme.ACCENT, UiTheme.ACCENT_TINT, UiTheme.ACCENT_BORDER);
+
+        JPanel info = new JPanel(new MigLayout("wrap 1, insets 0, gapy 0"));
+        info.setOpaque(false);
+        JLabel lblNama = new JLabel(nama);
+        lblNama.setFont(UiTheme.FONT_BODY_BOLD);
+        lblNama.setForeground(UiTheme.TEXT_DARK);
+        JLabel lblRole = new JLabel(role);
+        lblRole.setFont(UiTheme.FONT_SMALL);
+        lblRole.setForeground(UiTheme.TEXT_MUTED);
+        info.add(lblNama);
+        info.add(lblRole);
+
+        chip.add(avatar, "w 32!, h 32!");
+        chip.add(info);
+        return chip;
+    }
+
+    private static String extractInitials(String fullName) {
+        String trimmed = fullName == null ? "" : fullName.trim();
+        if (trimmed.isEmpty()) {
+            return "U";
         }
-        registerModule(AppMenu.REPORT, new ModulePlaceholderPanel("6. Report (Laporan)", "Muhammad Azka Syamil Jundulloh"));
+        String[] parts = trimmed.split("\\s+");
+        if (parts.length == 1) {
+            return parts[0].substring(0, 1).toUpperCase(Locale.ROOT);
+        }
+        return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase(Locale.ROOT);
+    }
+
+    /** Mendaftarkan panel tiap PIC sesuai role dan akses_kas user yang sedang login. */
+    private void registerModules() {
+        String role = Session.getRole();
+        boolean aksesKas = Session.hasAksesKas();
+
+        registerModule(AppMenu.DASHBOARD, dashboardPanel);
+        if (AppMenu.USER.isAllowed(role, aksesKas)) {
+            registerModule(AppMenu.USER, new UserManagementPanel());
+        }
+        if (AppMenu.MASTER.isAllowed(role, aksesKas)) {
+            registerModule(AppMenu.MASTER, new MasterDataPanel());
+        }
+        if (AppMenu.KOMPETISI.isAllowed(role, aksesKas)) {
+            registerModule(AppMenu.KOMPETISI, kompetisiPanel);
+        }
+        if (AppMenu.PENGATURAN.isAllowed(role, aksesKas)) {
+            pengaturanPanel = new PengaturanPanel();
+            registerModule(AppMenu.PENGATURAN, pengaturanPanel);
+        }
+        if (AppMenu.KAS.isAllowed(role, aksesKas)) {
+            kasPanel = new KasPanel();
+            registerModule(AppMenu.KAS, kasPanel);
+        }
+        if (AppMenu.REPORT.isAllowed(role, aksesKas)) {
+            registerModule(AppMenu.REPORT, reportPanel);
+        }
     }
 
     private void registerModule(AppMenu menu, JComponent panel) {
@@ -97,21 +193,75 @@ public class MainFrame extends JFrame {
     }
 
     private void showMenu(AppMenu menu) {
-        if (!menu.isAllowed(Session.hasAksesKas()) || !sidebar.isMenuVisible(menu)) {
+        if (!menu.isAllowed(Session.getRole(), Session.hasAksesKas()) || !sidebar.isMenuVisible(menu)) {
             return;
         }
         sidebar.setActiveMenu(menu);
         lblTitle.setText(menu.getTitle());
+        lblBreadcrumb.setText("SI-PEKA  /  " + menu.getLabel());
         cardLayout.show(contentPanel, menu.name());
     }
 
     private void updateServerStatus() {
-        if (Session.isOfflineMode()) {
-            lblServerStatus.setText("● Mode Offline (Data Sampel)");
-            lblServerStatus.setForeground(UiTheme.WARNING);
-        } else {
-            lblServerStatus.setText("● Online: " + ApiClient.getInstance().getBaseUrl());
-            lblServerStatus.setForeground(UiTheme.SUCCESS);
+        String baseUrl = ApiClient.getInstance().getBaseUrl();
+        lblServerStatus.configure("● Memeriksa...", UiTheme.TEXT_MUTED, UiTheme.SURFACE_MUTED, UiTheme.BORDER);
+        lblServerStatus.setToolTipText("Memeriksa koneksi ke " + baseUrl);
+        lblServerStatus.revalidate();
+
+        ApiWorker.run(() -> ApiClient.getInstance().get("/cabang-game"),
+                ignored -> {
+                    if (Session.isOfflineMode()) {
+                        lblServerStatus.configure("● Online (Demo)",
+                                UiTheme.WARNING_HOVER, UiTheme.WARNING_BG, UiTheme.WARNING_BORDER);
+                    } else {
+                        lblServerStatus.configure("● Online",
+                                UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
+                    }
+                    lblServerStatus.setToolTipText("Terhubung ke " + baseUrl);
+                    lblServerStatus.revalidate();
+                },
+                error -> {
+                    lblServerStatus.configure("● Offline",
+                            UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+                    lblServerStatus.setToolTipText(ErrorHandler.describe(error));
+                    lblServerStatus.revalidate();
+                });
+    }
+
+    private void startRealtime() {
+        realtimeClient = new RealtimeClient(this::handleRealtimeEvent);
+        realtimeClient.start();
+    }
+
+    private void stopRealtime() {
+        if (realtimeClient != null) {
+            realtimeClient.stop();
+            realtimeClient = null;
+        }
+    }
+
+    private void handleRealtimeEvent(String event) {
+        switch (event) {
+            case "FASE_UPDATED", "PERTANDINGAN_UPDATED", "KLASEMEN_UPDATED" -> {
+                kompetisiPanel.reload();
+                dashboardPanel.reload();
+                reportPanel.reload();
+            }
+            case "PENGATURAN_UPDATED" -> {
+                if (pengaturanPanel != null) {
+                    pengaturanPanel.reload();
+                }
+            }
+            case "KAS_UPDATED", "VALIDASI_UPDATED" -> {
+                if (kasPanel != null) {
+                    kasPanel.reload();
+                }
+                dashboardPanel.reload();
+                reportPanel.reload();
+            }
+            default -> {
+                // Event tidak dikenal: abaikan
+            }
         }
     }
 
@@ -119,9 +269,14 @@ public class MainFrame extends JFrame {
         int choice = JOptionPane.showConfirmDialog(this, "Keluar dari akun " + Session.getUsername() + "?",
                 "Konfirmasi Logout", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (choice == JOptionPane.YES_OPTION) {
+            stopRealtime();
             Session.clear();
             dispose();
             new LoginFrame().setVisible(true);
         }
+    }
+
+    public static void main(String[] args) {
+        App.main(args);
     }
 }

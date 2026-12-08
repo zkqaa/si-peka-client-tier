@@ -8,6 +8,7 @@ import com.sipeka.client.service.AuthService;
 import com.sipeka.client.util.ErrorHandler;
 import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
+import com.sipeka.client.view.component.PillLabel;
 import com.sipeka.client.view.component.UiFactory;
 import com.sipeka.client.worker.ApiWorker;
 import net.miginfocom.swing.MigLayout;
@@ -18,33 +19,36 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import javax.swing.JSeparator;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.net.HttpURLConnection;
 import java.util.Arrays;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Form login: POST /api/auth/login (via SwingWorker), simpan ke Session, lalu buka MainFrame.
- * Jika server API belum aktif, user dapat masuk Mode Offline memakai akun demo.
+ * Halaman login bergaya web SaaS modern:
+ * kartu putih bersih di tengah kanvas #F8FAFC dengan border halus #E2E8F0,
+ * branding SI-PEKA yang tegas, input tinggi 38px, serta tombol Login full-width biru.
  */
 public class LoginFrame extends JFrame {
     private static final long serialVersionUID = 1L;
     private static final Logger LOGGER = Logger.getLogger(LoginFrame.class.getName());
 
-    private static final String FORM_LAYOUT = "wrap 1, align center center, gapy 6";
-    private static final String FORM_COLUMNS = "[320!,fill]";
-    private static final String BTN_LOGIN_TEXT = "Masuk";
+    private static final String CARD_STYLE = "arc: 16; border: 1,1,1,1,#E2E8F0,1,16";
+    private static final String BTN_LOGIN_TEXT = "Masuk ke Dashboard";
 
     private final transient AuthService authService = new AuthService();
-    private final JTextField txtUsername = UiFactory.createTextField("Masukkan username");
+    private final JTextField txtUsername = UiFactory.createTextField("Masukkan username Anda");
     private final JPasswordField txtPassword = new JPasswordField();
     private final JButton btnLogin = UiFactory.createPrimaryButton(BTN_LOGIN_TEXT);
-    private final JLabel lblStatus = new JLabel(" ");
+    private final JLabel lblStatus = new JLabel(" ", SwingConstants.CENTER);
 
     public LoginFrame() {
         initializeUI();
@@ -53,19 +57,22 @@ public class LoginFrame extends JFrame {
     }
 
     private void initializeUI() {
-        setTitle("Login — SI-PEKA");
+        setTitle("Masuk — SI-PEKA");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(920, 560);
-        setMinimumSize(new Dimension(820, 520));
+        setSize(940, 620);
+        setMinimumSize(new Dimension(520, 560));
         setLocationRelativeTo(null);
-        setLayout(new MigLayout("fill, insets 0, gap 0", "[45%,fill][grow,fill]", "[grow,fill]"));
-        add(buildBrandPanel());
-        add(buildFormPanel());
+
+        JPanel canvas = new JPanel(new MigLayout("fill, wrap 1, insets 24", "[grow,center]", "push[]16[]push"));
+        canvas.setBackground(UiTheme.BG_LIGHT);
+        canvas.add(buildLoginCard(), "w 420!");
+        canvas.add(UiFactory.createMuted("Polindra Esports League • Sistem Pengelolaan Kompetisi & Kas 2026"));
+        setContentPane(canvas);
     }
 
     private void setupEventHandlers() {
         btnLogin.addActionListener(e -> attemptLogin());
-        getRootPane().setDefaultButton(btnLogin); // Enter pada field langsung login
+        getRootPane().setDefaultButton(btnLogin);
     }
 
     private void loadInitialData() {
@@ -73,32 +80,53 @@ public class LoginFrame extends JFrame {
         SwingUtilities.invokeLater(txtUsername::requestFocusInWindow);
     }
 
-    private JPanel buildBrandPanel() {
-        JPanel brand = new JPanel(new MigLayout("wrap 1, insets 48, gapy 8", "[grow,fill]", "push[][]24[][]push"));
-        brand.setBackground(UiTheme.SIDEBAR_BG);
-        brand.add(UiFactory.createLabel("SI-PEKA", "h00", Color.WHITE));
-        brand.add(UiFactory.createLabel("Sistem Pengelolaan Kompetisi Esports & Kas", "h4", UiTheme.ACCENT_SOFT));
-        brand.add(UiFactory.createLabel("<html>Kelola peserta, jadwal liga & playoff, klasemen,"
-                + " serta kas internal panitia dalam satu aplikasi.</html>", "medium", UiTheme.SIDEBAR_TEXT));
-        brand.add(UiFactory.createLabel("Polindra Esports League • 2026", "small", new Color(0x94A3B8)));
-        return brand;
-    }
+    private JPanel buildLoginCard() {
+        JPanel card = new JPanel(new MigLayout("wrap 1, fillx, insets 36 36 30 36, gapy 6", "[grow,fill]"));
+        card.setBackground(UiTheme.CARD_BG);
+        card.putClientProperty(FlatClientProperties.STYLE, CARD_STYLE);
 
-    private JPanel buildFormPanel() {
-        JPanel form = new JPanel(new MigLayout(FORM_LAYOUT, FORM_COLUMNS));
-        form.setBackground(Color.WHITE);
+        PillLabel brandIcon = new PillLabel("SP", SwingConstants.CENTER, 0, 0);
+        brandIcon.setArc(14);
+        brandIcon.setFont(new Font(UiTheme.FONT_FAMILY, Font.BOLD, 17));
+        brandIcon.configure("SP", Color.WHITE, UiTheme.ACCENT, UiTheme.ACCENT);
+
+        JLabel lblBrand = new JLabel("SI-PEKA", SwingConstants.CENTER);
+        lblBrand.setFont(new Font(UiTheme.FONT_FAMILY, Font.BOLD, 24));
+        lblBrand.setForeground(UiTheme.TEXT_DARK);
+
+        JLabel lblSubtitle = new JLabel("Masuk untuk mengelola kompetisi esports & buku kas", SwingConstants.CENTER);
+        lblSubtitle.setFont(UiTheme.FONT_BODY);
+        lblSubtitle.setForeground(UiTheme.TEXT_MUTED);
+
+        JSeparator separator = new JSeparator();
+        separator.setForeground(UiTheme.BORDER);
+
+        JLabel lblUser = createFieldLabel("Username");
+        JLabel lblPass = createFieldLabel("Password");
+
         txtPassword.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Masukkan password");
         txtPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true");
 
-        form.add(UiFactory.createLabel("Masuk ke Akun Anda", "h2", UiTheme.TEXT_DARK));
-        form.add(UiFactory.createMuted("Panitia, bendahara, operator, atau peserta."), "gapbottom 18");
-        form.add(new JLabel("Username"));
-        form.add(txtUsername);
-        form.add(new JLabel("Password"), "gaptop 8");
-        form.add(txtPassword);
-        form.add(btnLogin, "gaptop 18, h 38!");
-        form.add(lblStatus);
-        return form;
+        lblStatus.setFont(UiTheme.FONT_SMALL);
+
+        card.add(brandIcon, "w 46!, h 46!, alignx center, gapbottom 6");
+        card.add(lblBrand, "alignx center");
+        card.add(lblSubtitle, "alignx center, gapbottom 10");
+        card.add(separator, "gapy 4 10");
+        card.add(lblUser);
+        card.add(txtUsername, "h 38!, gapbottom 6");
+        card.add(lblPass);
+        card.add(txtPassword, "h 38!, gapbottom 12");
+        card.add(btnLogin, "h 40!, growx");
+        card.add(lblStatus, "gapy 8 0, growx");
+        return card;
+    }
+
+    private static JLabel createFieldLabel(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(UiTheme.FONT_SMALL_BOLD);
+        label.setForeground(UiTheme.TEXT_SUBTLE);
+        return label;
     }
 
     // ===== Method bisnis =====
@@ -173,7 +201,7 @@ public class LoginFrame extends JFrame {
 
     private void setLoading(boolean loading) {
         btnLogin.setEnabled(!loading);
-        btnLogin.setText(loading ? "Memproses..." : BTN_LOGIN_TEXT);
+        btnLogin.setText(loading ? "Memverifikasi..." : BTN_LOGIN_TEXT);
         txtUsername.setEnabled(!loading);
         txtPassword.setEnabled(!loading);
         setCursor(Cursor.getPredefinedCursor(loading ? Cursor.WAIT_CURSOR : Cursor.DEFAULT_CURSOR));

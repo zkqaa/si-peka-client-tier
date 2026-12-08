@@ -3,95 +3,85 @@ package com.sipeka.client.view.master;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.sipeka.client.model.CabangGame;
 import com.sipeka.client.model.Tim;
-import com.sipeka.client.service.CrudService;
-import com.sipeka.client.service.SampleData;
 import com.sipeka.client.util.UiTheme;
-import com.sipeka.client.util.ValidationException;
 import com.sipeka.client.view.component.AbstractCrudTab;
 import com.sipeka.client.view.component.FormPanel;
-import com.sipeka.client.view.component.SimpleDocumentListener;
+import com.sipeka.client.view.component.PillLabel;
 import com.sipeka.client.view.component.UiFactory;
+import net.miginfocom.swing.MigLayout;
 
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
-import javax.swing.RowFilter;
-import javax.swing.table.TableModel;
+import javax.swing.SwingConstants;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
- * Tab "Data Tim" — pendaftaran tim (status awal BELUM_LUNAS), filter per cabang game,
- * dan tampilan status kelayakan tanding (active) (/api/tim).
+ * View Tab "Data Tim" (MVC): hanya menyusun komponen UI dan menyediakan
+ * method pembaruan tampilan serta getter input untuk {@link com.sipeka.client.controller.TimController}.
  */
 public final class TimTab extends AbstractCrudTab<Tim> {
     private static final long serialVersionUID = 1L;
 
-    private static final String ENDPOINT = "/tim";
-    private static final String[] COLUMNS = {"ID", "Cabang", "Nama Tim", "Tag", "Kapten", "Kontak", "Status Bayar", "Kelayakan Tanding"};
+    private static final String[] COLUMNS = {
+            "ID", "Cabang", "Nama Tim", "Tag", "Kapten", "Kontak", "Status Bayar", "Kelayakan Tanding"
+    };
     private static final int COL_STATUS_BAYAR = 6;
     private static final int COL_KELAYAKAN = 7;
-    private static final Pattern PHONE_PATTERN = Pattern.compile("^(\\+62|0)[0-9]{8,13}$");
     private static final CabangGame ALL_CABANG = new CabangGame(0, "Semua Cabang", "", 0, BigDecimal.ZERO);
 
-    private final transient CrudService<CabangGame> cabangService = new CrudService<>("/cabang-game", CabangGame.class);
     private final JComboBox<CabangGame> cmbCabang = new JComboBox<>();
-    private final JTextField txtNamaTim = UiFactory.createTextField("Nama tim");
-    private final JTextField txtTag = UiFactory.createTextField("Tag/singkatan, mis. PWV");
+    private final JTextField txtNamaTim = UiFactory.createTextField("Nama tim peserta");
+    private final JTextField txtTag = UiFactory.createTextField("Tag tim, mis. PWV");
     private final JTextField txtKapten = UiFactory.createTextField("Nama kapten tim");
     private final JTextField txtKontak = UiFactory.createTextField("08xxxxxxxxxx");
-    private final JLabel lblStatusBayar = new JLabel();
-    private final JLabel lblKelayakan = new JLabel();
+    private final PillLabel lblStatusBayar = new PillLabel(Tim.STATUS_BELUM_LUNAS, SwingConstants.CENTER, 4, 12);
+    private final PillLabel lblKelayakan = new PillLabel("BELUM LAYAK", SwingConstants.CENTER, 4, 12);
     private final JComboBox<CabangGame> cmbFilterCabang = new JComboBox<>();
-    private final JTextField txtCari = UiFactory.createTextField("Cari nama tim / tag / kapten...");
+    private final JTextField txtCari = UiFactory.createTextField("Cari nama tim, tag, atau kapten...");
 
     public TimTab() {
-        super("Master Data Tim", new CrudService<>(ENDPOINT, Tim.class), COLUMNS);
+        super("Master Data Tim",
+                "Pendaftaran tim baru dimulai dengan status BELUM_LUNAS dan berubah otomatis saat pembayaran divalidasi.",
+                COLUMNS);
         initializeUI();
-        setupEventHandlers();
-        loadInitialData();
     }
-
-    // ===== Siklus hidup =====
-
-    @Override
-    protected void setupEventHandlers() {
-        super.setupEventHandlers();
-        cmbFilterCabang.addActionListener(e -> applyFilters());
-        txtCari.getDocument().addDocumentListener((SimpleDocumentListener) e -> applyFilters());
-    }
-
-    @Override
-    protected void loadInitialData() {
-        super.loadInitialData();
-        refreshCabang();
-    }
-
-    // ===== Form & tabel =====
 
     @Override
     protected void buildForm(FormPanel form) {
         form.addField("Cabang Game", cmbCabang);
         form.addField("Nama Tim", txtNamaTim);
-        form.addField("Tag", txtTag);
-        form.addField("Kapten", txtKapten);
-        form.addField("Kontak", txtKontak);
-        form.addField("Status Bayar", lblStatusBayar);
-        form.addField("Kelayakan", lblKelayakan);
+        form.addField("Tag / Singkatan Tim", txtTag);
+        form.addField("Nama Kapten", txtKapten);
+        form.addField("Kontak WhatsApp / HP", txtKontak);
+
+        JPanel statusBadges = new JPanel(new MigLayout("insets 0, gapx 8", "[][]", "[center]"));
+        statusBadges.setOpaque(false);
+        statusBadges.add(lblStatusBayar);
+        statusBadges.add(lblKelayakan);
+        form.addField("Status Pembayaran & Kelayakan", statusBadges);
+
         showReadOnlyStatus(Tim.STATUS_BELUM_LUNAS, false);
     }
 
     @Override
     protected void buildToolbar(JPanel toolbar) {
-        txtCari.setColumns(24);
         txtCari.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        toolbar.add(new JLabel("Filter Cabang:"));
-        toolbar.add(cmbFilterCabang);
-        toolbar.add(new JLabel("Cari:"));
-        toolbar.add(txtCari);
+
+        JLabel lblFilter = new JLabel("Filter Cabang:");
+        lblFilter.setFont(UiTheme.FONT_SMALL_BOLD);
+        lblFilter.setForeground(UiTheme.TEXT_SUBTLE);
+
+        JLabel lblSearch = new JLabel("Cari Tim:");
+        lblSearch.setFont(UiTheme.FONT_SMALL_BOLD);
+        lblSearch.setForeground(UiTheme.TEXT_SUBTLE);
+
+        toolbar.add(lblFilter);
+        toolbar.add(cmbFilterCabang, "w 210!, h 34!");
+        toolbar.add(lblSearch, "gapleft 8");
+        toolbar.add(txtCari, "w 240::, h 34!, growx");
     }
 
     @Override
@@ -114,39 +104,17 @@ public final class TimTab extends AbstractCrudTab<Tim> {
     }
 
     @Override
-    protected Tim readForm() throws ValidationException {
-        CabangGame cabang = requireSelection(cmbCabang, "Cabang Game");
-        String kontak = requireText(txtKontak, "Kontak");
-        if (!PHONE_PATTERN.matcher(kontak).matches()) {
-            throw new ValidationException("Kontak harus nomor HP valid (08xx / +62xx, 10-15 digit).");
-        }
-        Tim tim = new Tim();
-        tim.setIdCabang(cabang.getId());
-        tim.setNamaCabang(cabang.getSingkatan());
-        tim.setNamaTim(requireText(txtNamaTim, "Nama Tim"));
-        tim.setTag(requireText(txtTag, "Tag").toUpperCase(Locale.ROOT));
-        tim.setNamaKapten(requireText(txtKapten, "Kapten"));
-        tim.setKontak(kontak);
-
-        // Status bayar & kelayakan diatur oleh modul Validasi Pembayaran, bukan dari form ini
-        Tim selected = getSelectedItem();
-        tim.setStatusBayar(selected != null ? selected.getStatusBayar() : Tim.STATUS_BELUM_LUNAS);
-        tim.setActive(selected != null ? selected.getActive() : Boolean.FALSE);
-        return tim;
-    }
-
-    @Override
-    protected void fillForm(Tim tim) {
+    public void fillForm(Tim tim) {
         UiFactory.selectById(cmbCabang, tim.getIdCabang());
-        txtNamaTim.setText(tim.getNamaTim());
-        txtTag.setText(tim.getTag());
-        txtKapten.setText(tim.getNamaKapten());
-        txtKontak.setText(tim.getKontak());
+        txtNamaTim.setText(tim.getNamaTim() != null ? tim.getNamaTim() : "");
+        txtTag.setText(tim.getTag() != null ? tim.getTag() : "");
+        txtKapten.setText(tim.getNamaKapten() != null ? tim.getNamaKapten() : "");
+        txtKontak.setText(tim.getKontak() != null ? tim.getKontak() : "");
         showReadOnlyStatus(tim.getStatusBayar(), tim.isLayakTanding());
     }
 
     @Override
-    protected void clearForm() {
+    public void clearForm() {
         if (cmbCabang.getItemCount() > 0) {
             cmbCabang.setSelectedIndex(0);
         }
@@ -158,21 +126,11 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         txtNamaTim.requestFocusInWindow();
     }
 
-    @Override
-    protected List<Tim> createSampleData() {
-        return SampleData.tims();
-    }
+    // ===== Method pembaruan komponen UI (dipanggil Controller) =====
 
-    // ===== Method bisnis =====
-
-    /** Memuat ulang daftar cabang game untuk combo form & filter. */
-    public void refreshCabang() {
-        loadLookup(cabangService::findAll, SampleData::cabangGames, this::populateCabang);
-    }
-
-    private void populateCabang(List<CabangGame> cabangList) {
-        CabangGame formSelection = cmbCabang.getItemAt(cmbCabang.getSelectedIndex());
-        CabangGame filterSelection = cmbFilterCabang.getItemAt(cmbFilterCabang.getSelectedIndex());
+    public void setCabangOptions(List<CabangGame> cabangList) {
+        CabangGame formSelection = getSelectedCabang();
+        CabangGame filterSelection = getSelectedFilterCabang();
 
         cmbCabang.removeAllItems();
         cmbFilterCabang.removeAllItems();
@@ -189,41 +147,82 @@ public final class TimTab extends AbstractCrudTab<Tim> {
         }
     }
 
-    /** Filter client-side berdasarkan cabang game dan kata kunci (RowFilter pada row sorter). */
-    private void applyFilters() {
-        CabangGame filter = cmbFilterCabang.getItemAt(cmbFilterCabang.getSelectedIndex());
-        int idCabang = filter != null ? filter.getId() : 0;
-        String keyword = txtCari.getText().trim().toLowerCase(Locale.ROOT);
-
-        applyRowFilter(new RowFilter<>() {
-            @Override
-            public boolean include(Entry<? extends TableModel, ? extends Integer> entry) {
-                Tim tim = getItems().get(entry.getIdentifier());
-                boolean cabangMatch = idCabang == 0 || tim.getIdCabang() == idCabang;
-                boolean keywordMatch = keyword.isEmpty()
-                        || contains(tim.getNamaTim(), keyword)
-                        || contains(tim.getTag(), keyword)
-                        || contains(tim.getNamaKapten(), keyword);
-                return cabangMatch && keywordMatch;
-            }
-        });
-        int visible = getTable().getRowCount();
-        showStatus("Menampilkan " + visible + " dari " + getItems().size() + " tim.", UiTheme.TEXT_MUTED);
-    }
-
-    private static boolean contains(String value, String keyword) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
-    }
-
-    private void showReadOnlyStatus(String statusBayar, boolean layak) {
-        boolean lunas = Tim.STATUS_LUNAS.equalsIgnoreCase(statusBayar);
-        lblStatusBayar.setText(statusBayar + (lunas ? "" : "  (otomatis LUNAS setelah divalidasi Bendahara)"));
-        lblStatusBayar.setForeground(lunas ? UiTheme.SUCCESS : UiTheme.DANGER);
-        lblKelayakan.setText(kelayakanLabel(layak));
-        lblKelayakan.setForeground(layak ? UiTheme.SUCCESS : UiTheme.DANGER);
+    public void showReadOnlyStatus(String statusBayar, boolean layak) {
+        String safeStatus = statusBayar != null ? statusBayar : Tim.STATUS_BELUM_LUNAS;
+        boolean lunas = Tim.STATUS_LUNAS.equalsIgnoreCase(safeStatus);
+        if (lunas) {
+            lblStatusBayar.configure(safeStatus, UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
+        } else {
+            lblStatusBayar.configure(safeStatus, UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+        }
+        if (layak) {
+            lblKelayakan.configure(kelayakanLabel(true), UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
+        } else {
+            lblKelayakan.configure(kelayakanLabel(false), UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+        }
     }
 
     private static String kelayakanLabel(boolean layak) {
         return layak ? "LAYAK TANDING" : "BELUM LAYAK";
+    }
+
+    // ===== Getter input & komponen form =====
+
+    public JComboBox<CabangGame> getCmbCabang() {
+        return cmbCabang;
+    }
+
+    public CabangGame getSelectedCabang() {
+        int index = cmbCabang.getSelectedIndex();
+        return index >= 0 ? cmbCabang.getItemAt(index) : null;
+    }
+
+    public JTextField getTxtNamaTim() {
+        return txtNamaTim;
+    }
+
+    public String getNamaTimInput() {
+        return txtNamaTim.getText();
+    }
+
+    public JTextField getTxtTag() {
+        return txtTag;
+    }
+
+    public String getTagInput() {
+        return txtTag.getText();
+    }
+
+    public JTextField getTxtKapten() {
+        return txtKapten;
+    }
+
+    public String getKaptenInput() {
+        return txtKapten.getText();
+    }
+
+    public JTextField getTxtKontak() {
+        return txtKontak;
+    }
+
+    public String getKontakInput() {
+        return txtKontak.getText();
+    }
+
+    public JComboBox<CabangGame> getCmbFilterCabang() {
+        return cmbFilterCabang;
+    }
+
+    public CabangGame getSelectedFilterCabang() {
+        int index = cmbFilterCabang.getSelectedIndex();
+        return index >= 0 ? cmbFilterCabang.getItemAt(index) : null;
+    }
+
+    public JTextField getTxtCari() {
+        return txtCari;
+    }
+
+    public String getSearchKeyword() {
+        return txtCari.getText().trim();
     }
 }

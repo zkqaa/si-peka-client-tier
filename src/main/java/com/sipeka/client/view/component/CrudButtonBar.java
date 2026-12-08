@@ -7,45 +7,49 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 
 /**
- * Baris tombol CRUD standar: Simpan | Ubah | Hapus | Bersihkan ... [tombol tambahan].
+ * Baris tombol CRUD bergaya SaaS:
+ * Simpan (Biru Primary) | Ubah (Amber) | Hapus (Merah Soft/Danger) | Bersihkan & Refresh (Outline).
  */
 public class CrudButtonBar extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private final JButton btnSimpan = UiFactory.createPrimaryButton("Simpan");
-    private final JButton btnUbah = UiFactory.createSecondaryButton("Ubah");
+    private final JButton btnSimpan = UiFactory.createPrimaryButton("Simpan Data");
+    private final JButton btnUbah = UiFactory.createWarningButton("Ubah");
     private final JButton btnHapus = UiFactory.createDangerButton("Hapus");
-    private final JButton btnBersihkan = UiFactory.createSecondaryButton("Bersihkan Form");
+    private final JButton btnBersihkan = UiFactory.createSecondaryButton("Bersihkan");
+    private final JButton btnRefresh = UiFactory.createSecondaryButton("Refresh");
     private final JPanel extraPanel = new JPanel(new MigLayout("insets 0, gapx 8"));
     private boolean editMode;
 
     public CrudButtonBar() {
-        super(new MigLayout("insets 0, gapx 8", "[][][][]push[]"));
+        super(new MigLayout("insets 2 0 4 0, gapx 8", "[][][][][]push[]"));
         initializeUI();
     }
 
     private void initializeUI() {
         setOpaque(false);
         extraPanel.setOpaque(false);
-        add(btnSimpan);
-        add(btnUbah);
-        add(btnHapus);
-        add(btnBersihkan);
+        add(btnSimpan, "h 36!");
+        add(btnUbah, "h 36!");
+        add(btnHapus, "h 36!");
+        add(btnBersihkan, "h 36!");
+        add(btnRefresh, "h 36!");
         add(extraPanel);
         setEditMode(false);
     }
 
     public void addExtraComponent(JComponent component) {
-        extraPanel.add(component);
+        extraPanel.add(component, "h 36!");
     }
 
-    /** Mode tambah: hanya Simpan aktif. Mode edit (baris dipilih): Ubah & Hapus aktif. */
+    /** Mode tambah: Simpan aktif. Mode edit (baris dipilih): Ubah & Hapus aktif. */
     public void setEditMode(boolean editing) {
         this.editMode = editing;
         btnSimpan.setEnabled(!editing);
         btnUbah.setEnabled(editing);
         btnHapus.setEnabled(editing);
         btnBersihkan.setEnabled(true);
+        btnRefresh.setEnabled(true);
     }
 
     /** Menonaktifkan tombol selama request berjalan, lalu memulihkan state sebelumnya. */
@@ -55,6 +59,7 @@ public class CrudButtonBar extends JPanel {
             btnUbah.setEnabled(false);
             btnHapus.setEnabled(false);
             btnBersihkan.setEnabled(false);
+            btnRefresh.setEnabled(false);
         } else {
             setEditMode(editMode);
         }
@@ -76,5 +81,9 @@ public class CrudButtonBar extends JPanel {
 
     public JButton getBtnBersihkan() {
         return btnBersihkan;
+    }
+
+    public JButton getBtnRefresh() {
+        return btnRefresh;
     }
 }
