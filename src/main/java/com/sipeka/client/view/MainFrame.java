@@ -3,6 +3,8 @@ package com.sipeka.client.view;
 import com.sipeka.client.App;
 import com.sipeka.client.api.ApiClient;
 import com.sipeka.client.api.RealtimeClient;
+import com.sipeka.client.controller.KompetisiController;
+import com.sipeka.client.controller.PengaturanController;
 import com.sipeka.client.util.ErrorHandler;
 import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
@@ -38,8 +40,10 @@ public class MainFrame extends JFrame {
 
     private final DashboardPanel dashboardPanel = new DashboardPanel();
     private final KompetisiPanel kompetisiPanel = new KompetisiPanel();
+    private final transient KompetisiController kompetisiController = new KompetisiController(kompetisiPanel);
     private final ReportPanel reportPanel = new ReportPanel();
     private PengaturanPanel pengaturanPanel;
+    private transient PengaturanController pengaturanController;
     private KasPanel kasPanel;
     private transient RealtimeClient realtimeClient;
 
@@ -118,6 +122,7 @@ public class MainFrame extends JFrame {
         }
         if (AppMenu.PENGATURAN.isAllowed(role, aksesKas)) {
             pengaturanPanel = new PengaturanPanel();
+            pengaturanController = new PengaturanController(pengaturanPanel);
             registerModule(AppMenu.PENGATURAN, pengaturanPanel);
         }
         if (AppMenu.KAS.isAllowed(role, aksesKas)) {
@@ -140,6 +145,9 @@ public class MainFrame extends JFrame {
         sidebar.setActiveMenu(menu);
         lblTitle.setText(menu.getTitle());
         cardLayout.show(contentPanel, menu.name());
+        if (menu == AppMenu.KOMPETISI) {
+            kompetisiController.reload();
+        }
     }
 
     private void updateServerStatus() {
@@ -179,16 +187,17 @@ public class MainFrame extends JFrame {
     private void handleRealtimeEvent(String event) {
         switch (event) {
             case "FASE_UPDATED", "PERTANDINGAN_UPDATED", "KLASEMEN_UPDATED" -> {
-                kompetisiPanel.reload();
+                kompetisiController.reload();
                 dashboardPanel.reload();
                 reportPanel.reload();
             }
             case "PENGATURAN_UPDATED" -> {
-                if (pengaturanPanel != null) {
-                    pengaturanPanel.reload();
+                    if (pengaturanController != null) {
+                        pengaturanController.reload();
+                    }
                 }
-            }
-            case "KAS_UPDATED", "VALIDASI_UPDATED" -> {
+            
+        case "KAS_UPDATED", "VALIDASI_UPDATED" -> {
                 if (kasPanel != null) {
                     kasPanel.reload();
                 }
@@ -200,6 +209,8 @@ public class MainFrame extends JFrame {
             }
         }
     }
+
+    
 
     private void logout() {
         int choice = JOptionPane.showConfirmDialog(this, "Keluar dari akun " + Session.getUsername() + "?",
