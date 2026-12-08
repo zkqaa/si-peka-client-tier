@@ -6,12 +6,15 @@ import com.sipeka.client.model.Tim;
 import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.view.component.AbstractCrudTab;
 import com.sipeka.client.view.component.FormPanel;
+import com.sipeka.client.view.component.PillLabel;
 import com.sipeka.client.view.component.UiFactory;
+import net.miginfocom.swing.MigLayout;
 
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -30,17 +33,19 @@ public final class TimTab extends AbstractCrudTab<Tim> {
     private static final CabangGame ALL_CABANG = new CabangGame(0, "Semua Cabang", "", 0, BigDecimal.ZERO);
 
     private final JComboBox<CabangGame> cmbCabang = new JComboBox<>();
-    private final JTextField txtNamaTim = UiFactory.createTextField("Nama tim");
-    private final JTextField txtTag = UiFactory.createTextField("Tag/singkatan, mis. PWV");
+    private final JTextField txtNamaTim = UiFactory.createTextField("Nama tim peserta");
+    private final JTextField txtTag = UiFactory.createTextField("Tag tim, mis. PWV");
     private final JTextField txtKapten = UiFactory.createTextField("Nama kapten tim");
     private final JTextField txtKontak = UiFactory.createTextField("08xxxxxxxxxx");
-    private final JLabel lblStatusBayar = new JLabel();
-    private final JLabel lblKelayakan = new JLabel();
+    private final PillLabel lblStatusBayar = new PillLabel(Tim.STATUS_BELUM_LUNAS, SwingConstants.CENTER, 4, 12);
+    private final PillLabel lblKelayakan = new PillLabel("BELUM LAYAK", SwingConstants.CENTER, 4, 12);
     private final JComboBox<CabangGame> cmbFilterCabang = new JComboBox<>();
-    private final JTextField txtCari = UiFactory.createTextField("Cari nama tim / tag / kapten...");
+    private final JTextField txtCari = UiFactory.createTextField("Cari nama tim, tag, atau kapten...");
 
     public TimTab() {
-        super("Master Data Tim", COLUMNS);
+        super("Master Data Tim",
+                "Pendaftaran tim baru dimulai dengan status BELUM_LUNAS dan berubah otomatis saat pembayaran divalidasi.",
+                COLUMNS);
         initializeUI();
     }
 
@@ -48,22 +53,35 @@ public final class TimTab extends AbstractCrudTab<Tim> {
     protected void buildForm(FormPanel form) {
         form.addField("Cabang Game", cmbCabang);
         form.addField("Nama Tim", txtNamaTim);
-        form.addField("Tag", txtTag);
-        form.addField("Kapten", txtKapten);
-        form.addField("Kontak", txtKontak);
-        form.addField("Status Bayar", lblStatusBayar);
-        form.addField("Kelayakan", lblKelayakan);
+        form.addField("Tag / Singkatan Tim", txtTag);
+        form.addField("Nama Kapten", txtKapten);
+        form.addField("Kontak WhatsApp / HP", txtKontak);
+
+        JPanel statusBadges = new JPanel(new MigLayout("insets 0, gapx 8", "[][]", "[center]"));
+        statusBadges.setOpaque(false);
+        statusBadges.add(lblStatusBayar);
+        statusBadges.add(lblKelayakan);
+        form.addField("Status Pembayaran & Kelayakan", statusBadges);
+
         showReadOnlyStatus(Tim.STATUS_BELUM_LUNAS, false);
     }
 
     @Override
     protected void buildToolbar(JPanel toolbar) {
-        txtCari.setColumns(24);
         txtCari.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        toolbar.add(new JLabel("Filter Cabang:"));
-        toolbar.add(cmbFilterCabang);
-        toolbar.add(new JLabel("Cari:"));
-        toolbar.add(txtCari);
+
+        JLabel lblFilter = new JLabel("Filter Cabang:");
+        lblFilter.setFont(UiTheme.FONT_SMALL_BOLD);
+        lblFilter.setForeground(UiTheme.TEXT_SUBTLE);
+
+        JLabel lblSearch = new JLabel("Cari Tim:");
+        lblSearch.setFont(UiTheme.FONT_SMALL_BOLD);
+        lblSearch.setForeground(UiTheme.TEXT_SUBTLE);
+
+        toolbar.add(lblFilter);
+        toolbar.add(cmbFilterCabang, "w 210!, h 34!");
+        toolbar.add(lblSearch, "gapleft 8");
+        toolbar.add(txtCari, "w 240::, h 34!, growx");
     }
 
     @Override
@@ -132,10 +150,16 @@ public final class TimTab extends AbstractCrudTab<Tim> {
     public void showReadOnlyStatus(String statusBayar, boolean layak) {
         String safeStatus = statusBayar != null ? statusBayar : Tim.STATUS_BELUM_LUNAS;
         boolean lunas = Tim.STATUS_LUNAS.equalsIgnoreCase(safeStatus);
-        lblStatusBayar.setText(safeStatus + (lunas ? "" : "  (otomatis LUNAS setelah divalidasi Bendahara)"));
-        lblStatusBayar.setForeground(lunas ? UiTheme.SUCCESS : UiTheme.DANGER);
-        lblKelayakan.setText(kelayakanLabel(layak));
-        lblKelayakan.setForeground(layak ? UiTheme.SUCCESS : UiTheme.DANGER);
+        if (lunas) {
+            lblStatusBayar.configure(safeStatus, UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
+        } else {
+            lblStatusBayar.configure(safeStatus, UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+        }
+        if (layak) {
+            lblKelayakan.configure(kelayakanLabel(true), UiTheme.SUCCESS, UiTheme.SUCCESS_BG, UiTheme.SUCCESS_BORDER);
+        } else {
+            lblKelayakan.configure(kelayakanLabel(false), UiTheme.DANGER, UiTheme.DANGER_BG, UiTheme.DANGER_BORDER);
+        }
     }
 
     private static String kelayakanLabel(boolean layak) {

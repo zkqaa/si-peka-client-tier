@@ -14,7 +14,8 @@ import javax.swing.JTabbedPane;
 
 /**
  * Modul 2 — Master Data (PIC: Nana Irawan): Cabang Game, Data Tim, Data Pemain (Roster).
- * Menyusun tab View dan menghubungkannya dengan masing-masing Controller MVC.
+ * Menyusun tab View dengan gaya underline modern FlatLaf dan menghubungkannya
+ * ke masing-masing Controller MVC.
  */
 public class MasterDataPanel extends JPanel {
     private static final long serialVersionUID = 1L;
@@ -37,9 +38,11 @@ public class MasterDataPanel extends JPanel {
     }
 
     private void initializeUI() {
-        setLayout(new MigLayout("fill, insets 16", "[grow,fill]", "[grow,fill]"));
+        setLayout(new MigLayout("fill, insets 16 24 20 24", "[grow,fill]", "[grow,fill]"));
         setOpaque(false);
-        tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE, FlatClientProperties.TABBED_PANE_TAB_TYPE_CARD);
+        tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE,
+                FlatClientProperties.TABBED_PANE_TAB_TYPE_UNDERLINED);
+        tabs.putClientProperty(FlatClientProperties.STYLE, "tabHeight: 40; tabSelectionHeight: 3");
         tabs.addTab("Cabang Game", cabangGameTab);
         tabs.addTab("Data Tim", timTab);
         tabs.addTab("Data Pemain (Roster)", pemainTab);

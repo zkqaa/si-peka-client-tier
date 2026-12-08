@@ -3,6 +3,7 @@ package com.sipeka.client.view.master;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.sipeka.client.model.Pemain;
 import com.sipeka.client.model.Tim;
+import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.view.component.AbstractCrudTab;
 import com.sipeka.client.view.component.FormPanel;
 import com.sipeka.client.view.component.UiFactory;
@@ -30,15 +31,17 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
     private static final Tim ALL_TIM = new Tim(0, 0, null, "Semua Tim", null, null, null, null, null);
 
     private final JComboBox<Tim> cmbTim = new JComboBox<>();
-    private final JTextField txtNickname = UiFactory.createTextField("Nickname in-game");
+    private final JTextField txtNickname = UiFactory.createTextField("Nickname in-game, mis. PWV.Kairi");
     private final JTextField txtNamaLengkap = UiFactory.createTextField("Nama lengkap pemain");
     private final JComboBox<String> cmbRoleIngame = new JComboBox<>(ROLE_SUGGESTIONS);
     private final JComboBox<String> cmbStatus = new JComboBox<>(new String[]{Pemain.STATUS_INTI, Pemain.STATUS_CADANGAN});
     private final JComboBox<Tim> cmbFilterTim = new JComboBox<>();
-    private final JTextField txtCari = UiFactory.createTextField("Cari nickname / nama / role...");
+    private final JTextField txtCari = UiFactory.createTextField("Cari nickname, nama lengkap, atau role...");
 
     public PemainTab() {
-        super("Master Data Pemain (Roster)", COLUMNS);
+        super("Master Data Pemain (Roster)",
+                "Daftarkan susunan pemain inti dan cadangan per tim beserta role in-game masing-masing.",
+                COLUMNS);
         initializeUI();
     }
 
@@ -50,21 +53,29 @@ public final class PemainTab extends AbstractCrudTab<Pemain> {
 
     @Override
     protected void buildForm(FormPanel form) {
-        form.addField("Tim", cmbTim);
-        form.addField("Nickname", txtNickname);
-        form.addField("Nama Lengkap", txtNamaLengkap);
+        form.addField("Tim Peserta", cmbTim);
+        form.addField("Nickname In-Game", txtNickname);
+        form.addField("Nama Lengkap Pemain", txtNamaLengkap);
         form.addField("Role In-Game", cmbRoleIngame);
         form.addField("Status Roster", cmbStatus);
     }
 
     @Override
     protected void buildToolbar(JPanel toolbar) {
-        txtCari.setColumns(24);
         txtCari.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        toolbar.add(new JLabel("Filter Tim:"));
-        toolbar.add(cmbFilterTim);
-        toolbar.add(new JLabel("Cari:"));
-        toolbar.add(txtCari);
+
+        JLabel lblFilter = new JLabel("Filter Tim:");
+        lblFilter.setFont(UiTheme.FONT_SMALL_BOLD);
+        lblFilter.setForeground(UiTheme.TEXT_SUBTLE);
+
+        JLabel lblSearch = new JLabel("Cari Pemain:");
+        lblSearch.setFont(UiTheme.FONT_SMALL_BOLD);
+        lblSearch.setForeground(UiTheme.TEXT_SUBTLE);
+
+        toolbar.add(lblFilter);
+        toolbar.add(cmbFilterTim, "w 220!, h 34!");
+        toolbar.add(lblSearch, "gapleft 8");
+        toolbar.add(txtCari, "w 240::, h 34!, growx");
     }
 
     @Override

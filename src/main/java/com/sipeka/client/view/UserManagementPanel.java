@@ -12,8 +12,8 @@ import javax.swing.JTabbedPane;
 
 /**
  * Modul 1 — Manajemen User (PIC: Nana Irawan).
- * Menyusun tab View ({@link RoleTab}, {@link UserTab}) dan menghubungkannya dengan
- * masing-masing Controller ({@link RoleController}, {@link UserController}).
+ * Menyusun tab View dengan gaya underline modern FlatLaf dan menghubungkannya
+ * ke masing-masing Controller MVC ({@link RoleController}, {@link UserController}).
  */
 public class UserManagementPanel extends JPanel {
     private static final long serialVersionUID = 1L;
@@ -33,9 +33,11 @@ public class UserManagementPanel extends JPanel {
     }
 
     private void initializeUI() {
-        setLayout(new MigLayout("fill, insets 16", "[grow,fill]", "[grow,fill]"));
+        setLayout(new MigLayout("fill, insets 16 24 20 24", "[grow,fill]", "[grow,fill]"));
         setOpaque(false);
-        tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE, FlatClientProperties.TABBED_PANE_TAB_TYPE_CARD);
+        tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE,
+                FlatClientProperties.TABBED_PANE_TAB_TYPE_UNDERLINED);
+        tabs.putClientProperty(FlatClientProperties.STYLE, "tabHeight: 40; tabSelectionHeight: 3");
         tabs.addTab("Role & Hak Akses", roleTab);
         tabs.addTab("Data User", userTab);
         add(tabs);
