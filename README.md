@@ -1,6 +1,6 @@
 # si-peka-client-tier
 
-Penerapan **3-Tier Architecture Pattern** (Client Tier, Application Tier, Data Tier) dan **Layered Architecture Pattern** (Presentation Layer, Business Logic Layer, Data Access Layer, Data Source Layer) pada studi kasus Aplikasi Desktop **SI-PEKA (Sistem Pengelolaan Kompetisi Esports dan Kas)** berbasis Java Swing menggunakan pustaka MigLayout dan FlatLaf, yang terhubung ke REST API PHP serta WebSocket Server untuk pembaruan data secara *real-time*, serta mendukung eksekusi *background* menggunakan `SwingWorker` sehingga UI tetap interaktif (tidak mengalami *UI Freezing*).
+Penerapan **3-Tier Architecture** dan **Layered Architecture Pattern** pada aplikasi desktop **SI-PEKA (Sistem Pengelolaan Kompetisi Esports dan Kas)** berbasis Java Swing (MigLayout & FlatLaf) dengan `SwingWorker`, terhubung ke REST API PHP, WebSocket Server *real-time*, dan MySQL.
 
 ## 3-Tier Architecture Pattern
 
