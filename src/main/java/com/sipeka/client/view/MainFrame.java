@@ -103,78 +103,30 @@ public class MainFrame extends JFrame {
      * tiap PIC sesuai role dan akses_kas user yang sedang login.
      */
     private void registerModules() {
-        registerModule(AppMenu.DASHBOARD, new DashboardPanel());
-        registerModule(AppMenu.USER, new UserManagementPanel());
-        registerModule(AppMenu.MASTER, new MasterDataPanel());
-        registerModule(AppMenu.KOMPETISI, new KompetisiPanel());
-        registerModule(AppMenu.PENGATURAN, new PengaturanPanel());
-        if (Session.hasAksesKas()) {
-            // Panel kas tidak dibuat sama sekali untuk role tanpa akses kas
-            registerModule(AppMenu.KAS, new ModulePlaceholderPanel("5. Transaksi & Kas", "Muhammad Azka Syamil Jundulloh"));
+        String role = Session.getRole();
+        boolean aksesKas = Session.hasAksesKas();
+
+        registerModule(AppMenu.DASHBOARD, dashboardPanel);
+        if (AppMenu.USER.isAllowed(role, aksesKas)) {
+            registerModule(AppMenu.USER, new UserManagementPanel());
         }
-<<<<<<< HEAD
-        addNavButton(menuPanel, "REPORT", "6. Report (Laporan)", "6. Report (Laporan)");
-
-        sidebar.add(menuPanel, "growx");
-        sidebar.add(new JLabel(), "growy"); // Spacer dorong ke bawah
-
-        // Footer Info User di Sidebar
-        JPanel userBadge = new JPanel(new MigLayout("wrap 1, insets 10 12 10 12, gapy 2", "[grow]"));
-        userBadge.setBackground(new Color(0x1E, 0x29, 0x3B));
-        userBadge.putClientProperty(FlatClientProperties.STYLE, "arc: 12");
-        String userName = Session.getNama() != null ? Session.getNama() : "Admin Panitia";
-        String userRole = Session.getRole() != null ? Session.getRole() : "Administrator";
-        JLabel lblUser = new JLabel(userName);
-        lblUser.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        lblUser.setForeground(Color.WHITE);
-        JLabel lblRole = new JLabel(userRole + (Session.hasAksesKas() ? " • Akses Kas" : ""));
-        lblRole.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        lblRole.setForeground(new Color(0x94, 0xA3, 0xB8));
-        userBadge.add(lblUser);
-        userBadge.add(lblRole);
-        sidebar.add(userBadge, "growx");
-
-        // 2. AREA KANAN (HEADER + KONTEN)
-        JPanel rightArea = new JPanel(new MigLayout("fill, insets 0, gap 0", "[grow]", "[60!][grow]"));
-        rightArea.setBackground(CONTENT_BG);
-
-        // Top Bar
-        JPanel topBar = new JPanel(new MigLayout("fillx, insets 0 24 0 24", "[grow][]", "[]"));
-        topBar.setBackground(CARD_BG);
-        topBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0xE2, 0xE8, 0xF0)));
-
-        lblPageTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        lblPageTitle.setForeground(TEXT_DARK);
-        topBar.add(lblPageTitle, "aligny center");
-
-        JLabel lblStatus = new JLabel("● Server: Lokal (Draft)");
-        lblStatus.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        lblStatus.setForeground(new Color(0x05, 0x96, 0x69));
-        topBar.add(lblStatus, "aligny center");
-
-        // Panel Konten (CardLayout)
-        contentPanel.setBackground(CONTENT_BG);
-        contentPanel.add(createDashboardPanel(), "DASHBOARD");
-        contentPanel.add(createPlaceholder("Modul 1: Manajemen User", "PIC: Nana Irawan — Role & Hak Akses, Data User"), "USER");
-        contentPanel.add(createPlaceholder("Modul 2: Master Data", "PIC: Nana Irawan — Cabang Game, Data Tim, Data Pemain (Roster)"), "MASTER");
-        contentPanel.add(createPlaceholder("Modul 3: Kompetisi", "PIC: Alexander R. W. — Fase Kompetisi, Pertandingan & Skor, Klasemen"), "KOMPETISI");
-        contentPanel.add(createPlaceholder("Modul 4: Pengaturan", "PIC: Alexander R. W. — Pengaturan Turnamen & WebSocket"), "PENGATURAN");
-        if (Session.hasAksesKas()) {
-            contentPanel.add(new KasPanel(), "KAS");
+        if (AppMenu.MASTER.isAllowed(role, aksesKas)) {
+            registerModule(AppMenu.MASTER, new MasterDataPanel());
         }
-        contentPanel.add(new ReportPanel(), "REPORT");
-
-        rightArea.add(topBar, "growx, wrap");
-        rightArea.add(contentPanel, "grow");
-
-        add(sidebar, "growy");
-        add(rightArea, "grow");
-
-        // Set menu awal aktif ke Dashboard
-        setActiveNav("DASHBOARD", "Dashboard Utama");
-=======
-        registerModule(AppMenu.REPORT, new ModulePlaceholderPanel("6. Report (Laporan)", "Muhammad Azka Syamil Jundulloh"));
->>>>>>> 10d0511812ebdea45554c067490898ac8edcb145
+        if (AppMenu.KOMPETISI.isAllowed(role, aksesKas)) {
+            registerModule(AppMenu.KOMPETISI, kompetisiPanel);
+        }
+        if (AppMenu.PENGATURAN.isAllowed(role, aksesKas)) {
+            pengaturanPanel = new PengaturanPanel();
+            registerModule(AppMenu.PENGATURAN, pengaturanPanel);
+        }
+        if (AppMenu.KAS.isAllowed(role, aksesKas)) {
+            kasPanel = new KasPanel();
+            registerModule(AppMenu.KAS, kasPanel);
+        }
+        if (AppMenu.REPORT.isAllowed(role, aksesKas)) {
+            registerModule(AppMenu.REPORT, reportPanel);
+        }
     }
 
     private void registerModule(AppMenu menu, JComponent panel) {
@@ -191,13 +143,61 @@ public class MainFrame extends JFrame {
     }
 
     private void updateServerStatus() {
-        if (Session.isOfflineMode()) {
-            lblServerStatus.setText("● Mode Offline (Data Sampel)");
-            lblServerStatus.setForeground(UiTheme.WARNING);
->>>>>>> 10d0511812ebdea45554c067490898ac8edcb145
-        } else {
-            lblServerStatus.setText("● Online: " + ApiClient.getInstance().getBaseUrl());
-            lblServerStatus.setForeground(UiTheme.SUCCESS);
+        String baseUrl = ApiClient.getInstance().getBaseUrl();
+        lblServerStatus.setText("● Memeriksa API: " + baseUrl + "...");
+        lblServerStatus.setForeground(UiTheme.TEXT_MUTED);
+        ApiWorker.run(() -> ApiClient.getInstance().get("/cabang-game"),
+                ignored -> {
+                    if (Session.isOfflineMode()) {
+                        lblServerStatus.setText("● Online (" + baseUrl + ") — Sesi Demo");
+                        lblServerStatus.setForeground(UiTheme.WARNING);
+                    } else {
+                        lblServerStatus.setText("● Online: " + baseUrl);
+                        lblServerStatus.setForeground(UiTheme.SUCCESS);
+                    }
+                },
+                error -> {
+                    System.err.println("[MainFrame] Pengecekan koneksi API gagal (" + baseUrl + "/cabang-game): " + error.getMessage());
+                    error.printStackTrace();
+                    lblServerStatus.setText("● Offline (" + ErrorHandler.describe(error) + ")");
+                    lblServerStatus.setForeground(UiTheme.DANGER);
+                });
+    }
+
+    private void startRealtime() {
+        realtimeClient = new RealtimeClient(this::handleRealtimeEvent);
+        realtimeClient.start();
+    }
+
+    private void stopRealtime() {
+        if (realtimeClient != null) {
+            realtimeClient.stop();
+            realtimeClient = null;
+        }
+    }
+
+    private void handleRealtimeEvent(String event) {
+        switch (event) {
+            case "FASE_UPDATED", "PERTANDINGAN_UPDATED", "KLASEMEN_UPDATED" -> {
+                kompetisiPanel.reload();
+                dashboardPanel.reload();
+                reportPanel.reload();
+            }
+            case "PENGATURAN_UPDATED" -> {
+                if (pengaturanPanel != null) {
+                    pengaturanPanel.reload();
+                }
+            }
+            case "KAS_UPDATED", "VALIDASI_UPDATED" -> {
+                if (kasPanel != null) {
+                    kasPanel.reload();
+                }
+                dashboardPanel.reload();
+                reportPanel.reload();
+            }
+            default -> {
+                // Event tidak dikenal: abaikan
+            }
         }
     }
 
