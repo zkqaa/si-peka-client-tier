@@ -7,39 +7,39 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 
 /**
- * Baris tombol CRUD standar: Simpan | Ubah | Hapus | Bersihkan Form | Refresh ... [tombol tambahan].
- * Hanya menyusun komponen UI dan mengatur state enabled tombol (tanpa listener bisnis).
+ * Baris tombol CRUD bergaya SaaS:
+ * Simpan (Biru Primary) | Ubah (Amber) | Hapus (Merah Soft/Danger) | Bersihkan & Refresh (Outline).
  */
 public class CrudButtonBar extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private final JButton btnSimpan = UiFactory.createPrimaryButton("Simpan");
-    private final JButton btnUbah = UiFactory.createSecondaryButton("Ubah");
+    private final JButton btnSimpan = UiFactory.createPrimaryButton("Simpan Data");
+    private final JButton btnUbah = UiFactory.createWarningButton("Ubah");
     private final JButton btnHapus = UiFactory.createDangerButton("Hapus");
-    private final JButton btnBersihkan = UiFactory.createSecondaryButton("Bersihkan Form");
+    private final JButton btnBersihkan = UiFactory.createSecondaryButton("Bersihkan");
     private final JButton btnRefresh = UiFactory.createSecondaryButton("Refresh");
     private final JPanel extraPanel = new JPanel(new MigLayout("insets 0, gapx 8"));
     private boolean editMode;
 
     public CrudButtonBar() {
-        super(new MigLayout("insets 0, gapx 8", "[][][][][]push[]"));
+        super(new MigLayout("insets 2 0 4 0, gapx 8", "[][][][][]push[]"));
         initializeUI();
     }
 
     private void initializeUI() {
         setOpaque(false);
         extraPanel.setOpaque(false);
-        add(btnSimpan);
-        add(btnUbah);
-        add(btnHapus);
-        add(btnBersihkan);
-        add(btnRefresh);
+        add(btnSimpan, "h 36!");
+        add(btnUbah, "h 36!");
+        add(btnHapus, "h 36!");
+        add(btnBersihkan, "h 36!");
+        add(btnRefresh, "h 36!");
         add(extraPanel);
         setEditMode(false);
     }
 
     public void addExtraComponent(JComponent component) {
-        extraPanel.add(component);
+        extraPanel.add(component, "h 36!");
     }
 
     /** Mode tambah: Simpan aktif. Mode edit (baris dipilih): Ubah & Hapus aktif. */

@@ -4,10 +4,11 @@ import com.sipeka.client.model.Identifiable;
 import com.sipeka.client.util.UiTheme;
 import net.miginfocom.swing.MigLayout;
 
+import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.RowFilter;
@@ -19,9 +20,9 @@ import java.awt.Cursor;
 import java.util.List;
 
 /**
- * View dasar untuk satu tab CRUD (pola MVC murni):
- * hanya menyusun komponen Swing (judul, form, tombol CRUD, toolbar, JTable, status bar)
- * dan menyediakan method pembaruan UI serta getter komponen bagi Controller.
+ * View dasar untuk satu tab CRUD (pola MVC murni) bergaya web dashboard SaaS:
+ * kartu putih bersih dengan border halus, form top-aligned, tombol aksi berwarna semantik,
+ * toolbar pencarian/filter, JTable modern (36px row, hover #EFF6FF, pill status), dan status bar.
  * <p>
  * Kelas ini sama sekali tidak memanggil API, Service, maupun SwingWorker.
  *
@@ -30,62 +31,84 @@ import java.util.List;
 public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private static final String CARD_LAYOUT = "fill, wrap 1, insets 20, gapy 12, hidemode 3";
+    private static final String CARD_LAYOUT = "fill, wrap 1, insets 22 24 18 24, gapy 12, hidemode 3";
     private static final String CARD_COLUMNS = "[grow,fill]";
-    private static final String CARD_ROWS = "[][][][][grow,fill][]";
+    private static final String CARD_ROWS = "[][][][][][grow,fill][]";
 
-    private final FormPanel formPanel = new FormPanel();
+    private FormPanel formPanel;
     private final CrudButtonBar buttonBar = new CrudButtonBar();
-    private final JPanel toolbarPanel = new JPanel(new MigLayout("insets 0, gapx 8"));
+    private final JPanel toolbarPanel = new JPanel(new MigLayout("fillx, insets 8 12 8 12, gapx 10"));
     private final ReadOnlyTableModel tableModel;
     private final JTable table;
     private final JLabel lblTitle;
+    private final JLabel lblSubtitle;
     private final JLabel lblStatus = new JLabel(" ");
 
     protected AbstractCrudTab(String title, String[] columns) {
+        this(title, "Kelola data melalui formulir di bawah atau klik baris tabel untuk menyunting.", columns);
+    }
+
+    protected AbstractCrudTab(String title, String subtitle, String[] columns) {
         this.tableModel = new ReadOnlyTableModel(columns);
         this.table = new JTable(tableModel);
         this.lblTitle = UiFactory.createTitle(title);
+        this.lblSubtitle = UiFactory.createMuted(subtitle);
     }
 
     protected void initializeUI() {
-        setLayout(new MigLayout("fill, insets 12", "[grow,fill]", "[grow,fill]"));
+        setLayout(new MigLayout("fill, insets 14 4 4 4", "[grow,fill]", "[grow,fill]"));
         setOpaque(false);
 
+        formPanel = createFormPanel();
         buildForm(formPanel);
-        toolbarPanel.setOpaque(false);
+
+        toolbarPanel.setBackground(UiTheme.BG_LIGHT);
+        toolbarPanel.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER));
         buildToolbar(toolbarPanel);
         toolbarPanel.setVisible(toolbarPanel.getComponentCount() > 0);
 
         table.setAutoCreateRowSorter(true);
-        table.setFillsViewportHeight(true);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getTableHeader().setReorderingAllowed(false);
+        UiFactory.styleTable(table);
         StatusCellRenderer statusRenderer = new StatusCellRenderer();
         for (int column : statusColumns()) {
             table.getColumnModel().getColumn(column).setCellRenderer(statusRenderer);
         }
+
+        lblStatus.setFont(UiTheme.FONT_SMALL);
         lblStatus.setForeground(UiTheme.TEXT_MUTED);
 
+        JPanel headerBox = new JPanel(new MigLayout("wrap 1, insets 0, gapy 2", "[grow,fill]"));
+        headerBox.setOpaque(false);
+        headerBox.add(lblTitle);
+        headerBox.add(lblSubtitle);
+
+        JSeparator divider = new JSeparator();
+        divider.setForeground(UiTheme.BORDER);
+
         JPanel card = UiFactory.createCard(new MigLayout(CARD_LAYOUT, CARD_COLUMNS, CARD_ROWS));
-        card.add(lblTitle);
+        card.add(headerBox);
         card.add(formPanel);
         card.add(buttonBar);
+        card.add(divider, "gapy 2 2");
         card.add(toolbarPanel);
-        card.add(new JScrollPane(table));
+        card.add(UiFactory.createTableScrollPane(table));
         card.add(lblStatus);
         add(card);
     }
 
+    /** Subclass dapat menyesuaikan jumlah kolom grid form (default: 3 kolom). */
+    protected FormPanel createFormPanel() {
+        return new FormPanel(3);
+    }
+
     // ===== Method pembaruan tampilan (dipanggil oleh Controller di EDT) =====
 
-    /** Mengganti seluruh isi JTable dengan daftar item terbaru. */
     public void setTableData(List<T> data) {
         tableModel.setRowCount(0);
         appendTableData(data);
     }
 
-    /** Menambahkan baris ke JTable tanpa menghapus baris sebelumnya. */
     public void appendTableData(List<T> chunk) {
         for (T item : chunk) {
             tableModel.addRow(toRow(item));
@@ -100,7 +123,6 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
         table.clearSelection();
     }
 
-    /** Mengembalikan indeks baris model yang dipilih, atau -1 jika belum ada seleksi. */
     public int getSelectedModelRowIndex() {
         int viewRow = table.getSelectedRow();
         return viewRow < 0 ? -1 : table.convertRowIndexToModel(viewRow);
@@ -160,12 +182,10 @@ public abstract class AbstractCrudTab<T extends Identifiable> extends JPanel {
 
     public abstract void clearForm();
 
-    /** Opsional: komponen filter/pencarian di atas tabel. */
     protected void buildToolbar(JPanel toolbar) {
         // Default: tanpa toolbar
     }
 
-    /** Opsional: indeks kolom yang diberi pewarnaan status. */
     protected int[] statusColumns() {
         return new int[0];
     }

@@ -7,12 +7,12 @@ import java.util.Locale;
  */
 public enum AppMenu {
     DASHBOARD("Dashboard", "Dashboard Utama", false),
-    USER("1. Manajemen User", "Manajemen User", false),
-    MASTER("2. Master Data", "Master Data", false),
-    KOMPETISI("3. Kompetisi", "Kompetisi", false),
-    PENGATURAN("4. Pengaturan", "Pengaturan", false),
-    KAS("5. Transaksi & Kas", "Transaksi & Kas (Internal Panitia)", true),
-    REPORT("6. Report (Laporan)", "Report / Laporan", false);
+    USER("Manajemen User", "Manajemen User", false),
+    MASTER("Master Data", "Master Data", false),
+    KOMPETISI("Kompetisi", "Kompetisi", false),
+    PENGATURAN("Pengaturan", "Pengaturan", false),
+    KAS("Transaksi & Kas", "Transaksi & Kas (Internal Panitia)", true),
+    REPORT("Report (Laporan)", "Report / Laporan", false);
 
     private final String label;
     private final String title;

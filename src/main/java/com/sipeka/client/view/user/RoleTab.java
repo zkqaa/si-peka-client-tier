@@ -19,19 +19,26 @@ public final class RoleTab extends AbstractCrudTab<Role> {
     private static final int COL_AKSES_KAS = 2;
 
     private final JTextField txtNamaRole = UiFactory.createTextField("Contoh: Bendahara");
-    private final JCheckBox chkAksesKas = new JCheckBox("Izinkan menu Transaksi & Kas");
-    private final JTextField txtDeskripsi = UiFactory.createTextField("Keterangan singkat peran (opsional)");
+    private final JCheckBox chkAksesKas = new JCheckBox("Izinkan akses ke menu Transaksi & Kas");
+    private final JTextField txtDeskripsi = UiFactory.createTextField("Keterangan singkat wewenang peran (opsional)");
 
     public RoleTab() {
-        super("Manajemen Role & Hak Akses", COLUMNS);
+        super("Manajemen Role & Hak Akses",
+                "Atur peran pengguna sistem beserta izin akses ke modul Transaksi & Kas internal panitia.",
+                COLUMNS);
         initializeUI();
+    }
+
+    @Override
+    protected FormPanel createFormPanel() {
+        return new FormPanel(2);
     }
 
     @Override
     protected void buildForm(FormPanel form) {
         form.addField("Nama Role", txtNamaRole);
-        form.addField("Akses Kas", chkAksesKas);
-        form.addFullWidth("Deskripsi", txtDeskripsi);
+        form.addField("Hak Akses Kas", chkAksesKas);
+        form.addFullWidth("Deskripsi Peran", txtDeskripsi);
     }
 
     @Override

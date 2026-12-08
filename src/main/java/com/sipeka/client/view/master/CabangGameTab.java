@@ -27,15 +27,22 @@ public final class CabangGameTab extends AbstractCrudTab<CabangGame> {
     private final JTextField txtBiaya = UiFactory.createTextField("Contoh: 150.000");
 
     public CabangGameTab() {
-        super("Master Cabang Game", COLUMNS);
+        super("Master Cabang Game",
+                "Kelola cabang game esports yang dipertandingkan beserta kuota pemain inti dan biaya pendaftaran.",
+                COLUMNS);
         initializeUI();
+    }
+
+    @Override
+    protected FormPanel createFormPanel() {
+        return new FormPanel(2);
     }
 
     @Override
     protected void buildForm(FormPanel form) {
         form.addField("Nama Game", txtNamaGame);
-        form.addField("Singkatan", txtSingkatan);
-        form.addField("Ukuran Tim Inti", spnUkuranTim);
+        form.addField("Kode / Singkatan", txtSingkatan);
+        form.addField("Ukuran Tim Inti (Pemain)", spnUkuranTim);
         form.addField("Biaya Registrasi (Rp)", txtBiaya);
     }
 

@@ -3,6 +3,7 @@ package com.sipeka.client.view.user;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.sipeka.client.model.Role;
 import com.sipeka.client.model.User;
+import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.view.component.AbstractCrudTab;
 import com.sipeka.client.view.component.FormPanel;
 import com.sipeka.client.view.component.UiFactory;
@@ -29,15 +30,17 @@ public final class UserTab extends AbstractCrudTab<User> {
 
     private final JTextField txtUsername = UiFactory.createTextField("Username login");
     private final JPasswordField txtPassword = new JPasswordField();
-    private final JTextField txtNamaLengkap = UiFactory.createTextField("Nama lengkap");
+    private final JTextField txtNamaLengkap = UiFactory.createTextField("Nama lengkap pengguna");
     private final JTextField txtEmail = UiFactory.createTextField("email@domain.com (opsional)");
     private final JComboBox<Role> cmbRole = new JComboBox<>();
-    private final JCheckBox chkActive = new JCheckBox("Akun aktif", true);
-    private final JTextField txtCari = UiFactory.createTextField("Cari username / nama / role / email...");
+    private final JCheckBox chkActive = new JCheckBox("Akun diizinkan login (Aktif)", true);
+    private final JTextField txtCari = UiFactory.createTextField("Ketik username, nama lengkap, role, atau email...");
     private final JButton btnToggleActive = UiFactory.createSecondaryButton("Nonaktifkan Akun");
 
     public UserTab() {
-        super("Manajemen Data User", COLUMNS);
+        super("Manajemen Data User",
+                "Kelola akun panitia, bendahara, operator, dan peserta beserta pencarian asynchronous.",
+                COLUMNS);
         initializeUI();
     }
 
@@ -57,15 +60,17 @@ public final class UserTab extends AbstractCrudTab<User> {
         form.addField("Password", txtPassword);
         form.addField("Nama Lengkap", txtNamaLengkap);
         form.addField("Email", txtEmail);
-        form.addField("Role", cmbRole);
-        form.addField("Status", chkActive);
+        form.addField("Role Pengguna", cmbRole);
+        form.addField("Status Akun", chkActive);
     }
 
     @Override
     protected void buildToolbar(JPanel toolbar) {
-        txtCari.setColumns(28);
-        toolbar.add(new JLabel("Cari User:"));
-        toolbar.add(txtCari);
+        JLabel lblSearch = new JLabel("Pencarian User:");
+        lblSearch.setFont(UiTheme.FONT_SMALL_BOLD);
+        lblSearch.setForeground(UiTheme.TEXT_SUBTLE);
+        toolbar.add(lblSearch);
+        toolbar.add(txtCari, "w 320::, h 34!, growx");
     }
 
     @Override
