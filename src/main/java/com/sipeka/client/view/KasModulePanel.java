@@ -4,16 +4,14 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.sipeka.client.api.ApiClient;
+import com.sipeka.client.api.JsonHelper;
+import com.sipeka.client.worker.ApiWorker;
 import net.miginfocom.swing.MigLayout;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 
 public class KasModulePanel extends JPanel {
     private static final Color CONTENT_BG = new Color(0xF1, 0xF5, 0xF9);
@@ -140,11 +138,7 @@ public class KasModulePanel extends JPanel {
         tableCard.putClientProperty(FlatClientProperties.STYLE, "arc: 12");
 
         String[] cols = {"ID", "No. Transaksi", "Tanggal", "Waktu", "Kategori", "Metode", "Keterangan", "Kas Masuk", "Kas Keluar", "Biaya Admin", "Nominal Bersih"};
-        Object[][] fallbackRows = {
-            {1, "KAS-IN-20261101-001", "2026-11-01", "09:00:00", "Saldo Awal Kas", "Transfer Bank", "Saldo Awal Kas Panitia UKM Esports", "1500000.00", "0.00", "0.00", "1500000.00"},
-            {2, "KAS-IN-20261105-002", "2026-11-05", "10:15:20", "Registrasi Tim", "QRIS", "Registrasi Tim Polindra Phoenix (MLBB)", "150000.00", "0.00", "1050.00", "148950.00"}
-        };
-        kasTableModel = new DefaultTableModel(fallbackRows, cols) {
+        kasTableModel = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         JTable table = new JTable(kasTableModel);
@@ -161,53 +155,38 @@ public class KasModulePanel extends JPanel {
     }
 
     private void loadKasFromApi() {
-        lblApiStatus.setText("Memuat dari localhost:8080...");
-        new SwingWorker<JsonArray, Void>() {
-            @Override
-            protected JsonArray doInBackground() throws Exception {
-                HttpClient client = HttpClient.newHttpClient();
-                HttpRequest req = HttpRequest.newBuilder()
-                    .uri(URI.create("http://localhost:8080/api/kas"))
-                    .header("X-Akses-Kas", "true")
-                    .GET()
-                    .build();
-                HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
-                JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
-                if (root.get("success").getAsBoolean()) {
-                    return root.getAsJsonArray("data");
-                }
-                throw new RuntimeException(root.get("message").getAsString());
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    JsonArray arr = get();
+        String baseUrl = ApiClient.getInstance().getBaseUrl();
+        lblApiStatus.setText("Memuat dari " + baseUrl + "...");
+        ApiWorker.run(() -> JsonHelper.asArray(ApiClient.getInstance().get("/kas")),
+                arr -> {
                     kasTableModel.setRowCount(0);
                     for (JsonElement el : arr) {
                         JsonObject o = el.getAsJsonObject();
                         kasTableModel.addRow(new Object[]{
-                            o.get("id").getAsInt(),
-                            o.get("no_transaksi").getAsString(),
-                            o.get("tanggal").getAsString(),
-                            o.get("waktu").getAsString(),
-                            o.has("nama_kategori") ? o.get("nama_kategori").getAsString() : o.get("id_kategori_kas").getAsString(),
-                            o.has("metode_pembayaran") ? o.get("metode_pembayaran").getAsString() : o.get("id_metode_pembayaran").getAsString(),
-                            o.get("keterangan").getAsString(),
-                            o.get("kas_masuk").getAsString(),
-                            o.get("kas_keluar").getAsString(),
-                            o.get("biaya_admin").getAsString(),
-                            o.get("nominal_bersih").getAsString()
+                            JsonHelper.intVal(o, "id"),
+                            JsonHelper.str(o, "no_transaksi"),
+                            JsonHelper.str(o, "tanggal"),
+                            JsonHelper.str(o, "waktu"),
+                            o.has("nama_kategori") && !o.get("nama_kategori").isJsonNull()
+                                ? JsonHelper.str(o, "nama_kategori") : JsonHelper.str(o, "id_kategori_kas"),
+                            o.has("metode_pembayaran") && !o.get("metode_pembayaran").isJsonNull()
+                                ? JsonHelper.str(o, "metode_pembayaran") : JsonHelper.str(o, "id_metode_pembayaran"),
+                            JsonHelper.str(o, "keterangan"),
+                            JsonHelper.str(o, "kas_masuk", "0.00"),
+                            JsonHelper.str(o, "kas_keluar", "0.00"),
+                            JsonHelper.str(o, "biaya_admin", "0.00"),
+                            JsonHelper.str(o, "nominal_bersih", "0.00")
                         });
                     }
                     lblApiStatus.setText("● Terhubung API (" + arr.size() + " baris dimuat)");
                     lblApiStatus.setForeground(new Color(0x05, 0x96, 0x69));
-                } catch (Exception ex) {
+                },
+                ex -> {
+                    System.err.println("[KasModulePanel] Gagal memuat /api/kas: " + ex.getMessage());
+                    ex.printStackTrace();
                     lblApiStatus.setText("● Mode Offline / Sampel (" + ex.getMessage() + ")");
                     lblApiStatus.setForeground(new Color(0xD9, 0x77, 0x06));
-                }
-            }
-        }.execute();
+                });
     }
 
     private JPanel buildCrudMockupPanel(String titleText, String[] labels, String[] placeholders, String[] cols, Object[][] rows) {

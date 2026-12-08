@@ -6,7 +6,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.sipeka.client.api.ApiClient;
 import com.sipeka.client.api.ApiException;
+import com.sipeka.client.api.JsonHelper;
 import com.sipeka.client.util.ErrorHandler;
+import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.view.component.ReadOnlyTableModel;
 import com.sipeka.client.view.component.StatusCellRenderer;
@@ -55,6 +57,7 @@ public class KompetisiPanel extends JPanel {
     private final JTable tblKlasemen = configureTable(new JTable(klasemenModel));
 
     private final transient List<MatchEntry> allMatchesCache = new ArrayList<>();
+    private final JPanel bracketGrid = new JPanel(new MigLayout("fill, insets 0, gapx 12", "[grow,fill][grow,fill][grow,fill][grow,fill]", "[grow,fill]"));
     private boolean sampleMode;
 
     public KompetisiPanel() {
@@ -75,6 +78,10 @@ public class KompetisiPanel extends JPanel {
         cbFilterStatus.addActionListener(e -> applyMatchFilter());
     }
 
+    public void reload() {
+        loadInitialData();
+    }
+
     private void loadInitialData() {
         btnRefresh.setEnabled(false);
         lblStatus.setText("Memuat data kompetisi secara asynchronous (SwingWorker)...");
@@ -90,6 +97,8 @@ public class KompetisiPanel extends JPanel {
                 },
                 error -> {
                     btnRefresh.setEnabled(true);
+                    System.err.println("[KompetisiPanel] Gagal memuat data kompetisi dari API: " + error.getMessage());
+                    error.printStackTrace();
                     if (ErrorHandler.canUseSampleData(error)) {
                         sampleMode = true;
                         applySnapshot(sampleSnapshot());
@@ -144,11 +153,15 @@ public class KompetisiPanel extends JPanel {
 
         JButton btnUpdateSkor = UiFactory.createSecondaryButton("Update Skor Terpilih");
         btnUpdateSkor.addActionListener(e -> openUpdateScoreDialog());
+        boolean isPeserta = Session.getRole() != null && Session.getRole().toLowerCase().contains("peserta");
+        btnUpdateSkor.setVisible(!isPeserta);
 
         toolbar.add(UiFactory.createLabel("Jadwal & Skor Pertandingan", "h4", UiTheme.TEXT_DARK), "growx");
         toolbar.add(UiFactory.createMuted("Filter Status:"));
         toolbar.add(cbFilterStatus);
-        toolbar.add(btnUpdateSkor);
+        if (!isPeserta) {
+            toolbar.add(btnUpdateSkor);
+        }
 
         tblMatch.getColumnModel().getColumn(0).setMaxWidth(48);
         tblMatch.getColumnModel().getColumn(7).setMaxWidth(70);
@@ -173,17 +186,38 @@ public class KompetisiPanel extends JPanel {
         JPanel bracketCard = UiFactory.createCard(new MigLayout("fill, insets 14 18 14 18, gapy 10", "[grow,fill]", "[][grow,fill]"));
         bracketCard.add(UiFactory.createLabel("Ringkasan Bracket Playoffs — Polindra Esports League S1 (BO5)", "h4", UiTheme.TEXT_DARK), "wrap");
 
-        JPanel bracketGrid = new JPanel(new MigLayout("fill, insets 0, gapx 12", "[grow,fill][grow,fill][grow,fill][grow,fill]", "[grow,fill]"));
-        bracketGrid.setOpaque(false);
-        bracketGrid.add(createBracketNode("Upper Bracket SF 1", "Polindra Phoenix", 3, "Bima Sakti Squad", 1, "SELESAI"));
-        bracketGrid.add(createBracketNode("Upper Bracket SF 2", "Cyber Pantura", 2, "Indramayu Garuda", 3, "SELESAI"));
-        bracketGrid.add(createBracketNode("Lower Bracket R1", "Bima Sakti Squad", 1, "Cyber Pantura", 2, "LIVE"));
-        bracketGrid.add(createBracketNode("Upper Bracket Final", "Polindra Phoenix", 0, "Indramayu Garuda", 0, "TERJADWAL"));
-        bracketCard.add(bracketGrid);
+        JPanel bracketGridWrap = bracketGrid;
+        bracketGridWrap.setOpaque(false);
+        refreshBracketCards();
+        bracketCard.add(bracketGridWrap);
 
         wrapper.add(klasemenCard, "wrap");
         wrapper.add(bracketCard);
         return wrapper;
+    }
+
+    private void refreshBracketCards() {
+        bracketGrid.removeAll();
+        List<MatchEntry> knockoutMatches = allMatchesCache.stream()
+                .filter(m -> m.kodeMatch.startsWith("PO-"))
+                .limit(4)
+                .toList();
+        if (knockoutMatches.isEmpty()) {
+            if (sampleMode) {
+                bracketGrid.add(createBracketNode("Upper Bracket SF 1", "Polindra Phoenix", 3, "Bima Sakti Squad", 1, "SELESAI"));
+                bracketGrid.add(createBracketNode("Upper Bracket SF 2", "Cyber Pantura", 2, "Indramayu Garuda", 3, "SELESAI"));
+                bracketGrid.add(createBracketNode("Lower Bracket R1", "Bima Sakti Squad", 1, "Cyber Pantura", 2, "LIVE"));
+                bracketGrid.add(createBracketNode("Upper Bracket Final", "Polindra Phoenix", 0, "Indramayu Garuda", 0, "TERJADWAL"));
+            } else {
+                bracketGrid.add(UiFactory.createMuted("Belum ada pertandingan playoff dari server."), "span");
+            }
+        } else {
+            for (MatchEntry m : knockoutMatches) {
+                bracketGrid.add(createBracketNode(m.babak, m.namaTimA, m.skorA, m.namaTimB, m.skorB, m.statusMatch));
+            }
+        }
+        bracketGrid.revalidate();
+        bracketGrid.repaint();
     }
 
     private JPanel createBracketNode(String title, String timA, int skorA, String timB, int skorB, String status) {
@@ -281,6 +315,8 @@ public class KompetisiPanel extends JPanel {
                     lblStatus.setForeground(UiTheme.SUCCESS);
                 },
                 error -> {
+                    System.err.println("[KompetisiPanel] Gagal update skor pertandingan #" + entry.id + ": " + error.getMessage());
+                    error.printStackTrace();
                     boolean offlineOk = sampleMode ? ErrorHandler.canUseSampleData(error) : ErrorHandler.isServiceUnavailable(error);
                     if (offlineOk) {
                         sampleMode = true;
@@ -306,20 +342,20 @@ public class KompetisiPanel extends JPanel {
     }
 
     private KompetisiSnapshot fetchAllFromApi() throws IOException, ApiException {
-        JsonArray faseArr = ApiClient.getInstance().get("/fase").getAsJsonArray();
-        JsonArray matchArr = ApiClient.getInstance().get("/pertandingan").getAsJsonArray();
-        JsonArray klasemenArr = ApiClient.getInstance().get("/klasemen").getAsJsonArray();
+        JsonArray faseArr = JsonHelper.asArray(ApiClient.getInstance().get("/fase"));
+        JsonArray matchArr = JsonHelper.asArray(ApiClient.getInstance().get("/pertandingan"));
+        JsonArray klasemenArr = JsonHelper.asArray(ApiClient.getInstance().get("/klasemen"));
 
         List<Object[]> faseRows = new ArrayList<>();
         for (JsonElement el : faseArr) {
             JsonObject o = el.getAsJsonObject();
             faseRows.add(new Object[]{
-                    o.get("id").getAsInt(),
-                    str(o, "nama_turnamen"),
-                    str(o, "nama_fase"),
-                    str(o, "tipe_fase"),
-                    o.get("urutan").getAsInt(),
-                    str(o, "status")
+                    JsonHelper.intVal(o, "id"),
+                    JsonHelper.str(o, "nama_turnamen"),
+                    JsonHelper.str(o, "nama_fase"),
+                    JsonHelper.str(o, "tipe_fase"),
+                    JsonHelper.intVal(o, "urutan"),
+                    JsonHelper.str(o, "status")
             });
         }
 
@@ -327,22 +363,22 @@ public class KompetisiPanel extends JPanel {
         for (JsonElement el : matchArr) {
             JsonObject o = el.getAsJsonObject();
             matchRows.add(new MatchEntry(
-                    o.get("id").getAsInt(),
-                    o.get("id_fase").getAsInt(),
-                    str(o, "kode_match"),
-                    str(o, "nama_fase"),
-                    str(o, "babak"),
-                    str(o, "tanggal"),
-                    str(o, "waktu"),
-                    o.get("id_tim_a").getAsInt(),
-                    str(o, "nama_tim_a"),
-                    o.get("id_tim_b").getAsInt(),
-                    str(o, "nama_tim_b"),
-                    o.get("skor_a").getAsInt(),
-                    o.get("skor_b").getAsInt(),
-                    o.get("best_of").getAsInt(),
-                    str(o, "status_match"),
-                    str(o, "nama_pemenang")
+                    JsonHelper.intVal(o, "id"),
+                    JsonHelper.intVal(o, "id_fase"),
+                    JsonHelper.str(o, "kode_match"),
+                    JsonHelper.str(o, "nama_fase"),
+                    JsonHelper.str(o, "babak"),
+                    JsonHelper.str(o, "tanggal"),
+                    JsonHelper.str(o, "waktu"),
+                    JsonHelper.intVal(o, "id_tim_a"),
+                    JsonHelper.str(o, "nama_tim_a"),
+                    JsonHelper.intVal(o, "id_tim_b"),
+                    JsonHelper.str(o, "nama_tim_b"),
+                    JsonHelper.intVal(o, "skor_a"),
+                    JsonHelper.intVal(o, "skor_b"),
+                    JsonHelper.intVal(o, "best_of", 3),
+                    JsonHelper.str(o, "status_match"),
+                    JsonHelper.str(o, "nama_pemenang")
             ));
         }
 
@@ -350,19 +386,18 @@ public class KompetisiPanel extends JPanel {
         int rank = 1;
         for (JsonElement el : klasemenArr) {
             JsonObject o = el.getAsJsonObject();
-            int top = o.has("top_lolos_playoff") && !o.get("top_lolos_playoff").isJsonNull()
-                    ? o.get("top_lolos_playoff").getAsInt() : 4;
-            int net = o.get("net_game_win").getAsInt();
+            int top = JsonHelper.intVal(o, "top_lolos_playoff", 4);
+            int net = JsonHelper.intVal(o, "net_game_win");
             klasemenRows.add(new Object[]{
                     rank,
-                    str(o, "nama_tim"),
-                    o.get("main").getAsInt(),
-                    o.get("menang").getAsInt(),
-                    o.get("kalah").getAsInt(),
-                    o.get("game_win").getAsInt(),
-                    o.get("game_lose").getAsInt(),
+                    JsonHelper.str(o, "nama_tim"),
+                    JsonHelper.intVal(o, "main"),
+                    JsonHelper.intVal(o, "menang"),
+                    JsonHelper.intVal(o, "kalah"),
+                    JsonHelper.intVal(o, "game_win"),
+                    JsonHelper.intVal(o, "game_lose"),
                     (net > 0 ? "+" : "") + net,
-                    o.get("poin").getAsInt(),
+                    JsonHelper.intVal(o, "poin"),
                     rank <= top ? "Lolos Playoffs" : "Zona Eliminasi"
             });
             rank++;
@@ -379,15 +414,12 @@ public class KompetisiPanel extends JPanel {
         allMatchesCache.clear();
         allMatchesCache.addAll(snap.matchRows);
         applyMatchFilter();
+        refreshBracketCards();
 
         klasemenModel.setRowCount(0);
         for (Object[] r : snap.klasemenRows) {
             klasemenModel.addRow(r);
         }
-    }
-
-    private static String str(JsonObject obj, String key) {
-        return obj.has(key) && !obj.get(key).isJsonNull() ? obj.get(key).getAsString() : "-";
     }
 
     private static KompetisiSnapshot sampleSnapshot() {

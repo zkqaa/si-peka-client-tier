@@ -5,10 +5,10 @@ import com.google.gson.annotations.SerializedName;
 import java.math.BigDecimal;
 
 /**
- * Entitas tabel cabang_game (MLBB, Valorant, dll).
+ * Entitas tabel cabang_game (/api/cabang-game).
  */
 public class CabangGame implements Identifiable {
-    @SerializedName("id_cabang")
+    @SerializedName(value = "id", alternate = {"id_cabang"})
     private int id;
 
     @SerializedName("nama_game")
@@ -23,6 +23,9 @@ public class CabangGame implements Identifiable {
     @SerializedName("biaya_registrasi")
     private BigDecimal biayaRegistrasi;
 
+    @SerializedName("active")
+    private Boolean active = Boolean.TRUE;
+
     public CabangGame() {
         // Dibutuhkan oleh Gson
     }
@@ -33,6 +36,7 @@ public class CabangGame implements Identifiable {
         this.singkatan = singkatan;
         this.ukuranTimInti = ukuranTimInti;
         this.biayaRegistrasi = biayaRegistrasi;
+        this.active = Boolean.TRUE;
     }
 
     @Override
@@ -82,5 +86,13 @@ public class CabangGame implements Identifiable {
 
     public void setBiayaRegistrasi(BigDecimal biayaRegistrasi) {
         this.biayaRegistrasi = biayaRegistrasi;
+    }
+
+    public Boolean getActive() {
+        return active;
+    }
+
+    public void setActive(Boolean active) {
+        this.active = active;
     }
 }

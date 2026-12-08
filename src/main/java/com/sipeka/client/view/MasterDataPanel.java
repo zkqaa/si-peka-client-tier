@@ -1,6 +1,9 @@
 package com.sipeka.client.view;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.sipeka.client.controller.CabangGameController;
+import com.sipeka.client.controller.PemainController;
+import com.sipeka.client.controller.TimController;
 import com.sipeka.client.view.master.CabangGameTab;
 import com.sipeka.client.view.master.PemainTab;
 import com.sipeka.client.view.master.TimTab;
@@ -11,7 +14,7 @@ import javax.swing.JTabbedPane;
 
 /**
  * Modul 2 — Master Data (PIC: Nana Irawan): Cabang Game, Data Tim, Data Pemain (Roster).
- * Hanya merangkai tab; logika CRUD berada di masing-masing kelas tab (SRP).
+ * Menyusun tab View dan menghubungkannya dengan masing-masing Controller MVC.
  */
 public class MasterDataPanel extends JPanel {
     private static final long serialVersionUID = 1L;
@@ -20,9 +23,15 @@ public class MasterDataPanel extends JPanel {
     private final CabangGameTab cabangGameTab = new CabangGameTab();
     private final TimTab timTab = new TimTab();
     private final PemainTab pemainTab = new PemainTab();
+    private final transient CabangGameController cabangGameController;
+    private final transient TimController timController;
+    private final transient PemainController pemainController;
 
     public MasterDataPanel() {
         initializeUI();
+        this.cabangGameController = new CabangGameController(cabangGameTab);
+        this.timController = new TimController(timTab);
+        this.pemainController = new PemainController(pemainTab);
         setupEventHandlers();
         loadInitialData();
     }
@@ -45,12 +54,37 @@ public class MasterDataPanel extends JPanel {
         tabs.setSelectedComponent(cabangGameTab);
     }
 
-    /** Data referensi (cabang/tim) disegarkan saat tab dibuka agar combo selalu terbaru. */
     private void onTabChanged() {
         if (tabs.getSelectedComponent() == timTab) {
-            timTab.refreshCabang();
+            timController.refreshCabang();
         } else if (tabs.getSelectedComponent() == pemainTab) {
-            pemainTab.refreshTim();
+            pemainController.refreshTim();
         }
+    }
+
+    // ===== Getter =====
+
+    public CabangGameTab getCabangGameTab() {
+        return cabangGameTab;
+    }
+
+    public TimTab getTimTab() {
+        return timTab;
+    }
+
+    public PemainTab getPemainTab() {
+        return pemainTab;
+    }
+
+    public CabangGameController getCabangGameController() {
+        return cabangGameController;
+    }
+
+    public TimController getTimController() {
+        return timController;
+    }
+
+    public PemainController getPemainController() {
+        return pemainController;
     }
 }

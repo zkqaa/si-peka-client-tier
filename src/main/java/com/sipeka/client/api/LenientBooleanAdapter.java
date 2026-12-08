@@ -13,6 +13,15 @@ import java.io.IOException;
  * Adapter ini membuat Gson menerima semua variasi tersebut.
  */
 public class LenientBooleanAdapter extends TypeAdapter<Boolean> {
+    private final boolean primitive;
+
+    public LenientBooleanAdapter() {
+        this(false);
+    }
+
+    public LenientBooleanAdapter(boolean primitive) {
+        this.primitive = primitive;
+    }
 
     @Override
     public void write(JsonWriter out, Boolean value) throws IOException {
@@ -29,14 +38,20 @@ public class LenientBooleanAdapter extends TypeAdapter<Boolean> {
         switch (token) {
             case NULL:
                 in.nextNull();
-                return null;
+                return primitive ? Boolean.FALSE : null;
             case BOOLEAN:
                 return in.nextBoolean();
             case NUMBER:
                 return in.nextDouble() != 0;
             case STRING:
                 String text = in.nextString().trim();
-                return "true".equalsIgnoreCase(text) || "1".equals(text) || "yes".equalsIgnoreCase(text);
+                if (text.isEmpty()) {
+                    return primitive ? Boolean.FALSE : null;
+                }
+                return "true".equalsIgnoreCase(text)
+                        || "1".equals(text)
+                        || "yes".equalsIgnoreCase(text)
+                        || "aktif".equalsIgnoreCase(text);
             default:
                 throw new JsonParseException("Nilai boolean tidak valid: " + token);
         }

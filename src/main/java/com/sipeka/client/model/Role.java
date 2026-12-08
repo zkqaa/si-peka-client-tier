@@ -3,10 +3,10 @@ package com.sipeka.client.model;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * Entitas tabel role.
+ * Entitas tabel role (/api/role).
  */
 public class Role implements Identifiable {
-    @SerializedName("id_role")
+    @SerializedName(value = "id", alternate = {"id_role"})
     private int id;
 
     @SerializedName("nama_role")

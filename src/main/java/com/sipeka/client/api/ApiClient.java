@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
@@ -29,23 +30,26 @@ import java.nio.charset.StandardCharsets;
  * di-unwrap sehingga pemanggil hanya menerima isi "data".
  */
 public final class ApiClient {
-    public static final String DEFAULT_BASE_URL = "http://localhost:8080/api";
+    public static final String BASE_URL = "http://localhost:8000/api";
+    public static final String DEFAULT_BASE_URL = BASE_URL;
 
     private static final int CONNECT_TIMEOUT_MS = 4_000;
     private static final int READ_TIMEOUT_MS = 10_000;
     private static final String CONTENT_TYPE_JSON = "application/json; charset=UTF-8";
     private static final ApiClient INSTANCE =
-            new ApiClient(System.getProperty("sipeka.api.url", DEFAULT_BASE_URL));
+            new ApiClient(System.getProperty("sipeka.api.url", BASE_URL));
 
     private final String baseUrl;
     private final Gson gson;
 
     private ApiClient(String baseUrl) {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-        LenientBooleanAdapter booleanAdapter = new LenientBooleanAdapter();
         this.gson = new GsonBuilder()
-                .registerTypeAdapter(Boolean.class, booleanAdapter)
-                .registerTypeAdapter(boolean.class, booleanAdapter)
+                .registerTypeAdapter(Boolean.class, new LenientBooleanAdapter(false))
+                .registerTypeAdapter(boolean.class, new LenientBooleanAdapter(true))
+                .registerTypeAdapter(Integer.class, new LenientIntegerAdapter(false))
+                .registerTypeAdapter(int.class, new LenientIntegerAdapter(true))
+                .registerTypeAdapter(BigDecimal.class, new LenientBigDecimalAdapter())
                 .create();
     }
 
@@ -85,6 +89,10 @@ public final class ApiClient {
             }
             int status = connection.getResponseCode();
             return unwrap(status, readBody(connection, status));
+        } catch (IOException | ApiException | RuntimeException e) {
+            System.err.println("[ApiClient] " + method + " " + baseUrl + path + " gagal: " + e.getMessage());
+            e.printStackTrace();
+            throw e;
         } finally {
             connection.disconnect();
         }
@@ -95,6 +103,8 @@ public final class ApiClient {
         try {
             url = URI.create(baseUrl + path).toURL();
         } catch (IllegalArgumentException e) {
+            System.err.println("[ApiClient] URL API tidak valid: " + baseUrl + path);
+            e.printStackTrace();
             throw new IOException("URL API tidak valid: " + baseUrl + path, e);
         }
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
@@ -105,6 +115,9 @@ public final class ApiClient {
         String token = Session.getToken();
         if (token != null && !token.isBlank()) {
             connection.setRequestProperty("Authorization", "Bearer " + token);
+        }
+        if (Session.hasAksesKas()) {
+            connection.setRequestProperty("X-Akses-Kas", "true");
         }
         return connection;
     }
@@ -156,6 +169,8 @@ public final class ApiClient {
         try {
             return JsonParser.parseString(raw);
         } catch (JsonParseException e) {
+            System.err.println("[ApiClient] Gagal parse JSON (HTTP " + status + "), raw response: " + raw);
+            e.printStackTrace();
             if (httpError) {
                 return JsonNull.INSTANCE; // Halaman error HTML dari server: cukup pakai status code
             }
