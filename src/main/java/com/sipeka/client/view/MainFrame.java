@@ -8,7 +8,10 @@ import com.sipeka.client.controller.PengaturanController;
 import com.sipeka.client.util.ErrorHandler;
 import com.sipeka.client.util.Session;
 import com.sipeka.client.util.UiTheme;
+<<<<<<< HEAD
 import com.sipeka.client.view.component.PillLabel;
+=======
+>>>>>>> feature/azka-ui-kas-final
 import com.sipeka.client.view.component.SidebarPanel;
 import com.sipeka.client.view.component.UiFactory;
 import com.sipeka.client.worker.ApiWorker;
@@ -166,6 +169,7 @@ public class MainFrame extends JFrame {
 
     /** Mendaftarkan panel tiap PIC sesuai role dan akses_kas user yang sedang login. */
     private void registerModules() {
+<<<<<<< HEAD
         String role = Session.getRole();
         boolean aksesKas = Session.hasAksesKas();
 
@@ -191,6 +195,18 @@ public class MainFrame extends JFrame {
         if (AppMenu.REPORT.isAllowed(role, aksesKas)) {
             registerModule(AppMenu.REPORT, reportPanel);
         }
+=======
+        registerModule(AppMenu.DASHBOARD, new DashboardPanel());
+        registerModule(AppMenu.USER, new UserManagementPanel());
+        registerModule(AppMenu.MASTER, new MasterDataPanel());
+        registerModule(AppMenu.KOMPETISI, new KompetisiPanel());
+        registerModule(AppMenu.PENGATURAN, new PengaturanPanel());
+        if (Session.hasAksesKas()) {
+            // Panel kas tidak dibuat sama sekali untuk role tanpa akses kas
+            registerModule(AppMenu.KAS, new KasPanel());
+        }
+        registerModule(AppMenu.REPORT, new ReportPanel());
+>>>>>>> feature/azka-ui-kas-final
     }
 
     private void registerModule(AppMenu menu, JComponent panel) {

@@ -45,12 +45,20 @@ final class UiKit {
     static final String FONT = "Segoe UI";
 
     /** Warna badge untuk setiap nilai status / jenis. */
+<<<<<<< HEAD
     static final Map<String, Color> STATUS_COLORS = Map.ofEntries(
         Map.entry("AKTIF", GREEN), Map.entry("NONAKTIF", TEXT_MUTED),
         Map.entry("MASUK", GREEN), Map.entry("KELUAR", RED),
         Map.entry("TERVALIDASI", GREEN), Map.entry("PENDING", AMBER), Map.entry("MENUNGGU", AMBER), Map.entry("DITOLAK", RED),
         Map.entry("LOLOS PLAYOFFS", GREEN), Map.entry("ELIMINASI", RED),
         Map.entry("SELESAI", GREEN), Map.entry("LIVE", RED), Map.entry("TERJADWAL", BLUE)
+=======
+    static final Map<String, Color> STATUS_COLORS = Map.of(
+        "AKTIF", GREEN, "NONAKTIF", TEXT_MUTED,
+        "MASUK", GREEN, "KELUAR", RED,
+        "TERVALIDASI", GREEN, "MENUNGGU", AMBER, "DITOLAK", RED,
+        "LOLOS PLAYOFFS", GREEN, "ELIMINASI", RED
+>>>>>>> feature/azka-ui-kas-final
     );
 
     private static final String SEARCH_FIELD = "sipeka.searchField";
