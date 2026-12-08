@@ -1,56 +1,74 @@
 package com.sipeka.client.view;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.sipeka.client.api.ApiClient;
-import com.sipeka.client.api.ApiException;
-import com.sipeka.client.api.JsonHelper;
-import com.sipeka.client.util.ErrorHandler;
+import com.formdev.flatlaf.FlatClientProperties;
+import com.sipeka.client.model.CabangGame;
+import com.sipeka.client.model.PengaturanTurnamen;
 import com.sipeka.client.util.UiTheme;
 import com.sipeka.client.view.component.ReadOnlyTableModel;
 import com.sipeka.client.view.component.UiFactory;
-import com.sipeka.client.worker.ApiWorker;
 import net.miginfocom.swing.MigLayout;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.Scrollable;
 import javax.swing.SpinnerNumberModel;
-import java.io.IOException;
-import java.util.ArrayList;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.JTableHeader;
+import javax.swing.table.TableColumnModel;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Rectangle;
 import java.util.List;
 
 /**
- * Modul 4 — Pengaturan (PIC: Alexander Raynanda Wibowo):
- * Pengaturan Turnamen & WebSocket (/api/pengaturan).
+ * Modul 4 — View Pengaturan Turnamen &amp; WebSocket (MVC):
+ * hanya menyusun komponen UI (tabel ringkas 6 kolom + form 3 sub-bagian terstruktur)
+ * serta menyediakan method pembaruan tabel/form dan getter input untuk
+ * {@link com.sipeka.client.controller.PengaturanController}.
  */
 public class PengaturanPanel extends JPanel {
     private static final long serialVersionUID = 1L;
 
     private static final String[] COLUMNS = {
-            "ID", "Game", "Nama Turnamen", "Win", "Seri", "Kalah",
-            "BO Liga", "BO Playoff", "Top Playoff", "WS Host", "WS Port"
+            "GAME", "NAMA TURNAMEN", "POIN (W/D/L)", "FORMAT BO", "TOP PLAYOFF", "WEBSOCKET"
     };
+
+    private static final Color TABLE_HEADER_BG = new Color(0xF3F4F6);
+    private static final Color TABLE_HEADER_FG = new Color(0x374151);
+    private static final Color TABLE_BORDER = new Color(0xE5E7EB);
+    private static final Color TABLE_ZEBRA_BG = new Color(0xF9FAFB);
+    private static final Color SECTION_TITLE_FG = new Color(0x475569);
 
     private final JLabel lblStatus = UiFactory.createMuted("Memuat pengaturan turnamen...");
     private final JButton btnRefresh = UiFactory.createPrimaryButton("Muat Ulang");
-    private final JButton btnSimpan = UiFactory.createPrimaryButton("Simpan Perubahan");
-    private final JButton btnReset = UiFactory.createSecondaryButton("Reset Form");
+    private final JButton btnReset = UiFactory.createSecondaryButton("Mode Tambah Baru");
+    private final JButton btnHapus = UiFactory.createDangerButton("Hapus");
+    private final JButton btnSimpan = UiFactory.createPrimaryButton("Simpan Baru");
 
     private final ReadOnlyTableModel tableModel = new ReadOnlyTableModel(COLUMNS);
-    private final JTable table = new JTable(tableModel);
+    private final JTable table = configureTable(new JTable(tableModel));
 
     private final JTextField txtNamaTurnamen = UiFactory.createTextField("Nama turnamen...");
-    private final JTextField txtGame = UiFactory.createTextField("Game");
-    private final JSpinner spPoinMenang = new JSpinner(new SpinnerNumberModel(1, 0, 10, 1));
-    private final JSpinner spPoinSeri = new JSpinner(new SpinnerNumberModel(0, 0, 10, 1));
+    private final JComboBox<CabangGame> cmbGame = new JComboBox<>();
+    private final JSpinner spPoinMenang = new JSpinner(new SpinnerNumberModel(3, 0, 10, 1));
+    private final JSpinner spPoinSeri = new JSpinner(new SpinnerNumberModel(1, 0, 10, 1));
     private final JSpinner spPoinKalah = new JSpinner(new SpinnerNumberModel(0, 0, 10, 1));
     private final JSpinner spBoLiga = new JSpinner(new SpinnerNumberModel(3, 1, 9, 2));
     private final JSpinner spBoPlayoff = new JSpinner(new SpinnerNumberModel(5, 1, 9, 2));
@@ -58,66 +76,52 @@ public class PengaturanPanel extends JPanel {
     private final JTextField txtWsHost = UiFactory.createTextField("127.0.0.1");
     private final JSpinner spWsPort = new JSpinner(new SpinnerNumberModel(3000, 1024, 65535, 1));
 
-    private final transient List<PengaturanEntry> entries = new ArrayList<>();
-    private int selectedRowIndex = -1;
-    private boolean sampleMode;
+    private JScrollPane tableScroll;
+    private boolean editMode;
 
     public PengaturanPanel() {
         initializeUI();
-        setupEventHandlers();
-        loadInitialData();
     }
 
     private void initializeUI() {
-        setLayout(new MigLayout("fill, insets 16, gapy 12", "[grow,fill]", "[][grow,fill][]"));
+        spWsPort.setEditor(new JSpinner.NumberEditor(spWsPort, "#"));
+        btnHapus.setEnabled(false);
+        btnHapus.setBackground(new Color(0xFEE2E2));
+        btnHapus.setForeground(new Color(0xB91C1C));
+        btnHapus.putClientProperty(FlatClientProperties.STYLE, "font: bold; borderColor: #FECACA");
+
+        ScrollableContentPanel content = new ScrollableContentPanel();
+        content.setLayout(new MigLayout("fillx, wrap 1, insets 16, gapy 12", "[grow,fill]", "[][][]"));
+        content.setOpaque(false);
+        content.add(buildHeaderCard(), "growx");
+        content.add(buildTableCard(), "growx");
+        content.add(buildFormCard(), "growx");
+
+        JScrollPane outerScroll = new JScrollPane(content,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        outerScroll.setBorder(BorderFactory.createEmptyBorder());
+        outerScroll.setOpaque(false);
+        outerScroll.getViewport().setOpaque(false);
+        outerScroll.getVerticalScrollBar().setUnitIncrement(20);
+
+        if (tableScroll != null) {
+            tableScroll.addMouseWheelListener(e -> {
+                JScrollBar vBar = tableScroll.getVerticalScrollBar();
+                boolean canScroll = vBar != null && vBar.isVisible() && (
+                        (e.getWheelRotation() < 0 && vBar.getValue() > vBar.getMinimum())
+                                || (e.getWheelRotation() > 0
+                                && vBar.getValue() + vBar.getVisibleAmount() < vBar.getMaximum())
+                );
+                if (!canScroll) {
+                    outerScroll.dispatchEvent(SwingUtilities.convertMouseEvent(tableScroll, e, outerScroll));
+                }
+            });
+        }
+
+        setLayout(new BorderLayout());
         setOpaque(false);
-        add(buildHeaderCard(), "growx, wrap");
-        add(buildTableCard(), "grow, wrap");
-        add(buildFormCard(), "growx");
-    }
-
-    private void setupEventHandlers() {
-        btnRefresh.addActionListener(e -> loadInitialData());
-        btnSimpan.addActionListener(e -> savePengaturanAsync());
-        btnReset.addActionListener(e -> populateFormFromSelectedRow());
-        table.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                populateFormFromSelectedRow();
-            }
-        });
-    }
-
-    public void reload() {
-        loadInitialData();
-    }
-
-    private void loadInitialData() {
-        btnRefresh.setEnabled(false);
-        lblStatus.setText("Memuat pengaturan turnamen secara asynchronous (SwingWorker)...");
-        lblStatus.setForeground(UiTheme.TEXT_MUTED);
-
-        ApiWorker.run(this::fetchFromApi,
-                rows -> {
-                    sampleMode = false;
-                    applyRows(rows);
-                    lblStatus.setText("● Terhubung ke server (" + ApiClient.getInstance().getBaseUrl() + "/pengaturan)");
-                    lblStatus.setForeground(UiTheme.SUCCESS);
-                    btnRefresh.setEnabled(true);
-                },
-                error -> {
-                    btnRefresh.setEnabled(true);
-                    System.err.println("[PengaturanPanel] Gagal memuat pengaturan dari API: " + error.getMessage());
-                    error.printStackTrace();
-                    if (ErrorHandler.canUseSampleData(error)) {
-                        sampleMode = true;
-                        applyRows(sampleEntries());
-                        lblStatus.setText("● Server API belum aktif — menampilkan data sampel (mode offline)");
-                        lblStatus.setForeground(UiTheme.WARNING);
-                    } else {
-                        lblStatus.setText(ErrorHandler.describe(error));
-                        lblStatus.setForeground(UiTheme.DANGER);
-                    }
-                });
+        add(outerScroll, BorderLayout.CENTER);
     }
 
     private JPanel buildHeaderCard() {
@@ -133,250 +137,446 @@ public class PengaturanPanel extends JPanel {
     }
 
     private JPanel buildTableCard() {
-        JPanel card = UiFactory.createCard(new MigLayout("fill, insets 16 18 16 18, gapy 10", "[grow,fill]", "[][grow,fill]"));
-        card.add(UiFactory.createLabel("Konfigurasi Turnamen Aktif (Klik baris untuk menyunting)", "h4", UiTheme.TEXT_DARK), "wrap");
+        JPanel card = UiFactory.createCard(new MigLayout("fillx, wrap 1, insets 16 18 16 18, gapy 10", "[grow,fill]", "[][]"));
+        card.add(UiFactory.createLabel("Konfigurasi Turnamen Aktif (Klik baris untuk menyunting)", "h4", UiTheme.TEXT_DARK));
 
-        table.setAutoCreateRowSorter(true);
-        table.setFillsViewportHeight(true);
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getTableHeader().setReorderingAllowed(false);
-        table.getColumnModel().getColumn(0).setMaxWidth(45);
-        table.getColumnModel().getColumn(1).setMaxWidth(75);
-
-        card.add(new JScrollPane(table));
+        tableScroll = new JScrollPane(table);
+        tableScroll.setBorder(BorderFactory.createLineBorder(TABLE_BORDER));
+        tableScroll.getViewport().setBackground(Color.WHITE);
+        // Cukup untuk ~4-5 baris agar tidak menyisakan ruang putih kosong berlebih
+        card.add(tableScroll, "growx, h 175:210:235");
         return card;
     }
 
     private JPanel buildFormCard() {
-        JPanel card = UiFactory.createCard(new MigLayout("fillx, insets 16 18 16 18, gapy 10", "[grow,fill]", "[][][]"));
-        card.add(UiFactory.createLabel("Detail Pengaturan Turnamen", "h4", UiTheme.TEXT_DARK), "wrap");
+        JPanel card = UiFactory.createCard(new MigLayout("fillx, wrap 1, insets 16 18 16 18, gapy 12", "[grow,fill]", "[][][][][]"));
+        card.add(UiFactory.createLabel("Detail Pengaturan Turnamen", "h4", UiTheme.TEXT_DARK));
 
-        txtGame.setEditable(false);
+        card.add(buildInfoSection(), "growx");
+        card.add(buildRulesSection(), "growx");
+        card.add(buildWebSocketSection(), "growx");
 
-        JPanel grid = new JPanel(new MigLayout(
-                "fillx, insets 0, gapx 14, gapy 8",
-                "[][grow][][100!][][100!][][100!]",
-                "[]"
-        ));
-        grid.setOpaque(false);
-
-        grid.add(new JLabel("Nama Turnamen"));
-        grid.add(txtNamaTurnamen, "growx");
-        grid.add(new JLabel("Game"));
-        grid.add(txtGame, "growx");
-        grid.add(new JLabel("Poin Menang"));
-        grid.add(spPoinMenang, "growx");
-        grid.add(new JLabel("Poin Seri"));
-        grid.add(spPoinSeri, "growx, wrap");
-
-        grid.add(new JLabel("WS Host"));
-        grid.add(txtWsHost, "growx");
-        grid.add(new JLabel("WS Port"));
-        grid.add(spWsPort, "growx");
-        grid.add(new JLabel("BO Liga"));
-        grid.add(spBoLiga, "growx");
-        grid.add(new JLabel("BO Playoff"));
-        grid.add(spBoPlayoff, "growx, wrap");
-
-        grid.add(new JLabel("Top Lolos Playoff"));
-        grid.add(spTopPlayoff, "width 120!");
-        grid.add(new JLabel("Poin Kalah"));
-        grid.add(spPoinKalah, "growx");
-
-        card.add(grid, "growx, wrap");
-
-        JPanel actions = new JPanel(new MigLayout("insets 4 0 0 0, gapx 8", "[grow][][]", "[]"));
+        JPanel actions = new JPanel(new MigLayout("fillx, insets 6 0 0 0, gapx 8", "[grow][][][]", "[]"));
         actions.setOpaque(false);
-        actions.add(new JLabel(), "growx");
+        actions.add(new JLabel());
         actions.add(btnReset);
+        actions.add(btnHapus);
         actions.add(btnSimpan);
         card.add(actions, "growx");
         return card;
     }
 
-    private void savePengaturanAsync() {
-        if (selectedRowIndex < 0 || selectedRowIndex >= entries.size()) {
-            JOptionPane.showMessageDialog(this, "Pilih satu baris pengaturan turnamen terlebih dahulu.", "Peringatan", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        String nama = txtNamaTurnamen.getText().trim();
-        String host = txtWsHost.getText().trim();
-        if (nama.isEmpty() || host.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Nama turnamen dan WS Host wajib diisi.", "Validasi", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
+    private JPanel buildInfoSection() {
+        JPanel section = createSectionPanel("Informasi Turnamen");
+        JPanel fields = new JPanel(new MigLayout(
+                "fillx, insets 0, gapx 14, gapy 6",
+                "[grow,fill][250!]",
+                "[][]"));
+        fields.setOpaque(false);
 
-        int row = selectedRowIndex;
-        PengaturanEntry entry = entries.get(row);
-        int win = (Integer) spPoinMenang.getValue();
-        int seri = (Integer) spPoinSeri.getValue();
-        int kalah = (Integer) spPoinKalah.getValue();
-        int boLiga = (Integer) spBoLiga.getValue();
-        int boPlayoff = (Integer) spBoPlayoff.getValue();
-        int topPlayoff = (Integer) spTopPlayoff.getValue();
-        int wsPort = (Integer) spWsPort.getValue();
+        fields.add(createFieldLabel("Nama Turnamen"));
+        fields.add(createFieldLabel("Game"), "wrap");
+        fields.add(txtNamaTurnamen, "growx");
+        fields.add(cmbGame, "growx");
 
-        JsonObject payload = new JsonObject();
-        payload.addProperty("id_game", entry.idGame);
-        payload.addProperty("nama_turnamen", nama);
-        payload.addProperty("poin_menang", win);
-        payload.addProperty("poin_seri", seri);
-        payload.addProperty("poin_kalah", kalah);
-        payload.addProperty("bo_liga", boLiga);
-        payload.addProperty("bo_playoff", boPlayoff);
-        payload.addProperty("top_lolos_playoff", topPlayoff);
-        payload.addProperty("ws_host", host);
-        payload.addProperty("ws_port", wsPort);
-
-        btnSimpan.setEnabled(false);
-        ApiWorker.run(() -> {
-                    ApiClient.getInstance().put("/pengaturan/" + entry.id, payload);
-                    return null;
-                },
-                ignored -> {
-                    btnSimpan.setEnabled(true);
-                    updateRowLocally(row, entry, nama, win, seri, kalah, boLiga, boPlayoff, topPlayoff, host, wsPort);
-                    lblStatus.setText("● Pengaturan '" + nama + "' disimpan ke server.");
-                    lblStatus.setForeground(UiTheme.SUCCESS);
-                },
-                error -> {
-                    btnSimpan.setEnabled(true);
-                    System.err.println("[PengaturanPanel] Gagal menyimpan pengaturan #" + entry.id + ": " + error.getMessage());
-                    error.printStackTrace();
-                    boolean offlineOk = sampleMode ? ErrorHandler.canUseSampleData(error) : ErrorHandler.isServiceUnavailable(error);
-                    if (offlineOk) {
-                        sampleMode = true;
-                        updateRowLocally(row, entry, nama, win, seri, kalah, boLiga, boPlayoff, topPlayoff, host, wsPort);
-                        lblStatus.setText("● Pengaturan '" + nama + "' diperbarui lokal (mode offline).");
-                        lblStatus.setForeground(UiTheme.WARNING);
-                    } else {
-                        JOptionPane.showMessageDialog(this, ErrorHandler.describe(error), "Gagal Menyimpan", JOptionPane.ERROR_MESSAGE);
-                    }
-                });
+        section.add(fields, "growx");
+        return section;
     }
 
-    private void updateRowLocally(int row, PengaturanEntry entry, String nama, int win, int seri, int kalah,
-                                  int boLiga, int boPlayoff, int topPlayoff, String host, int wsPort) {
-        entry.namaTurnamen = nama;
-        entry.poinMenang = win;
-        entry.poinSeri = seri;
-        entry.poinKalah = kalah;
-        entry.boLiga = boLiga;
-        entry.boPlayoff = boPlayoff;
-        entry.topLolosPlayoff = topPlayoff;
-        entry.wsHost = host;
-        entry.wsPort = wsPort;
+    private JPanel buildRulesSection() {
+        JPanel section = createSectionPanel("Aturan Poin & Format");
+        JPanel fields = new JPanel(new MigLayout(
+                "fillx, insets 0, gapx 16, gapy 6",
+                "[grow,fill,sg rule][grow,fill,sg rule][grow,fill,sg rule]",
+                "[][][][]"));
+        fields.setOpaque(false);
 
-        tableModel.setValueAt(nama, row, 2);
-        tableModel.setValueAt(win, row, 3);
-        tableModel.setValueAt(seri, row, 4);
-        tableModel.setValueAt(kalah, row, 5);
-        tableModel.setValueAt(boLiga, row, 6);
-        tableModel.setValueAt(boPlayoff, row, 7);
-        tableModel.setValueAt(topPlayoff, row, 8);
-        tableModel.setValueAt(host, row, 9);
-        tableModel.setValueAt(wsPort, row, 10);
+        fields.add(createFieldLabel("Poin Menang"));
+        fields.add(createFieldLabel("Poin Seri"));
+        fields.add(createFieldLabel("Poin Kalah"), "wrap");
+        fields.add(spPoinMenang, "growx");
+        fields.add(spPoinSeri, "growx");
+        fields.add(spPoinKalah, "growx, wrap 10");
+
+        fields.add(createFieldLabel("BO Liga"));
+        fields.add(createFieldLabel("BO Playoff"));
+        fields.add(createFieldLabel("Top Lolos Playoff"), "wrap");
+        fields.add(spBoLiga, "growx");
+        fields.add(spBoPlayoff, "growx");
+        fields.add(spTopPlayoff, "growx");
+
+        section.add(fields, "growx");
+        return section;
     }
 
-    private List<PengaturanEntry> fetchFromApi() throws IOException, ApiException {
-        JsonArray arr = JsonHelper.asArray(ApiClient.getInstance().get("/pengaturan"));
-        List<PengaturanEntry> list = new ArrayList<>();
-        for (JsonElement el : arr) {
-            JsonObject o = el.getAsJsonObject();
-            list.add(new PengaturanEntry(
-                    JsonHelper.intVal(o, "id"),
-                    JsonHelper.intVal(o, "id_game"),
-                    JsonHelper.str(o, "singkatan_game"),
-                    JsonHelper.str(o, "nama_turnamen"),
-                    JsonHelper.intVal(o, "poin_menang"),
-                    JsonHelper.intVal(o, "poin_seri"),
-                    JsonHelper.intVal(o, "poin_kalah"),
-                    JsonHelper.intVal(o, "bo_liga", 3),
-                    JsonHelper.intVal(o, "bo_playoff", 5),
-                    JsonHelper.intVal(o, "top_lolos_playoff", 4),
-                    JsonHelper.str(o, "ws_host", "127.0.0.1"),
-                    JsonHelper.intVal(o, "ws_port", 3000)
-            ));
+    private JPanel buildWebSocketSection() {
+        JPanel section = createSectionPanel("Konfigurasi Server WebSocket");
+        JPanel fields = new JPanel(new MigLayout(
+                "fillx, insets 0, gapx 16, gapy 6",
+                "[grow,fill][180!]",
+                "[][]"));
+        fields.setOpaque(false);
+
+        fields.add(createFieldLabel("WS Host"));
+        fields.add(createFieldLabel("WS Port"), "wrap");
+        fields.add(txtWsHost, "growx");
+        fields.add(spWsPort, "growx");
+
+        section.add(fields, "growx");
+        return section;
+    }
+
+    private static JPanel createSectionPanel(String title) {
+        JPanel section = new JPanel(new MigLayout("fillx, wrap 1, insets 4 0 2 0, gapy 6", "[grow,fill]", "[][]"));
+        section.setOpaque(false);
+
+        JPanel header = new JPanel(new MigLayout("fillx, insets 0, gapx 10", "[][grow,fill]", "[center]"));
+        header.setOpaque(false);
+        JLabel lbl = new JLabel(title);
+        lbl.setFont(lbl.getFont().deriveFont(Font.BOLD, 12f));
+        lbl.setForeground(SECTION_TITLE_FG);
+        JSeparator separator = new JSeparator();
+        separator.setForeground(TABLE_BORDER);
+        header.add(lbl);
+        header.add(separator, "growx");
+
+        section.add(header, "growx");
+        return section;
+    }
+
+    private static JLabel createFieldLabel(String text) {
+        JLabel lbl = new JLabel(text);
+        lbl.setFont(lbl.getFont().deriveFont(Font.PLAIN, 12f));
+        lbl.setForeground(UiTheme.TEXT_DARK);
+        return lbl;
+    }
+
+    // ===== Method pembaruan tampilan (dipanggil Controller) =====
+
+    public void setStatus(String message, Color color) {
+        lblStatus.setText(message);
+        lblStatus.setForeground(color);
+    }
+
+    public void setRefreshEnabled(boolean enabled) {
+        btnRefresh.setEnabled(enabled);
+    }
+
+    public void setSimpanEnabled(boolean enabled) {
+        btnSimpan.setEnabled(enabled);
+        btnHapus.setEnabled(enabled && editMode);
+    }
+
+    public void setEditMode(boolean editMode) {
+        this.editMode = editMode;
+        btnSimpan.setText(editMode ? "Simpan Perubahan" : "Simpan Baru");
+        btnHapus.setEnabled(editMode && btnSimpan.isEnabled());
+    }
+
+    public void setGameOptions(List<CabangGame> games) {
+        CabangGame previous = getSelectedGame();
+        cmbGame.removeAllItems();
+        for (CabangGame game : games) {
+            cmbGame.addItem(game);
         }
-        return list;
+        if (previous != null) {
+            UiFactory.selectById(cmbGame, previous.getId());
+        }
     }
 
-    private void applyRows(List<PengaturanEntry> list) {
-        entries.clear();
-        entries.addAll(list);
+    public void selectGameById(int idGame) {
+        UiFactory.selectById(cmbGame, idGame);
+    }
+
+    public void setPengaturanList(List<PengaturanTurnamen> list) {
         tableModel.setRowCount(0);
-        for (PengaturanEntry e : entries) {
-            tableModel.addRow(e.toRow());
+        for (PengaturanTurnamen p : list) {
+            tableModel.addRow(toRow(p));
         }
         if (tableModel.getRowCount() > 0) {
             table.setRowSelectionInterval(0, 0);
-            populateFormFromSelectedRow();
         }
     }
 
-    private void populateFormFromSelectedRow() {
+    public void updateTableRow(int modelRow, PengaturanTurnamen p) {
+        Object[] row = toRow(p);
+        for (int col = 0; col < row.length; col++) {
+            tableModel.setValueAt(row[col], modelRow, col);
+        }
+    }
+
+    private static Object[] toRow(PengaturanTurnamen p) {
+        return new Object[]{
+                safe(p.getSingkatanGame()),
+                safe(p.getNamaTurnamen()),
+                p.getPoinMenang() + " / " + p.getPoinSeri() + " / " + p.getPoinKalah(),
+                "Liga BO" + p.getBoLiga() + " • PO BO" + p.getBoPlayoff(),
+                "Top " + p.getTopLolosPlayoff(),
+                safe(p.getWsHost()) + ":" + p.getWsPort()
+        };
+    }
+
+    public int getSelectedModelRowIndex() {
         int viewRow = table.getSelectedRow();
-        if (viewRow < 0) {
-            selectedRowIndex = -1;
-            return;
-        }
-        selectedRowIndex = table.convertRowIndexToModel(viewRow);
-        PengaturanEntry entry = entries.get(selectedRowIndex);
-        txtGame.setText(entry.singkatanGame);
-        txtNamaTurnamen.setText(entry.namaTurnamen);
-        spPoinMenang.setValue(entry.poinMenang);
-        spPoinSeri.setValue(entry.poinSeri);
-        spPoinKalah.setValue(entry.poinKalah);
-        spBoLiga.setValue(entry.boLiga);
-        spBoPlayoff.setValue(entry.boPlayoff);
-        spTopPlayoff.setValue(entry.topLolosPlayoff);
-        txtWsHost.setText(entry.wsHost);
-        spWsPort.setValue(entry.wsPort);
+        return viewRow < 0 ? -1 : table.convertRowIndexToModel(viewRow);
     }
 
-    private static List<PengaturanEntry> sampleEntries() {
-        return List.of(
-                new PengaturanEntry(1, 1, "MLBB", "Polindra Esports League S1 (MLBB)", 1, 0, 0, 3, 5, 4, "127.0.0.1", 3000),
-                new PengaturanEntry(2, 2, "VAL", "Polindra Valorant Cup 2026", 3, 1, 0, 1, 3, 4, "127.0.0.1", 3000)
-        );
+    public void fillForm(PengaturanTurnamen entry) {
+        UiFactory.selectById(cmbGame, entry.getIdGame());
+        txtNamaTurnamen.setText(entry.getNamaTurnamen() != null ? entry.getNamaTurnamen() : "");
+        spPoinMenang.setValue(clamp(entry.getPoinMenang(), 0, 10));
+        spPoinSeri.setValue(clamp(entry.getPoinSeri(), 0, 10));
+        spPoinKalah.setValue(clamp(entry.getPoinKalah(), 0, 10));
+        spBoLiga.setValue(clamp(entry.getBoLiga(), 1, 9));
+        spBoPlayoff.setValue(clamp(entry.getBoPlayoff(), 1, 9));
+        spTopPlayoff.setValue(clamp(entry.getTopLolosPlayoff(), 2, 16));
+        txtWsHost.setText(entry.getWsHost() != null ? entry.getWsHost() : "127.0.0.1");
+        spWsPort.setValue(clamp(entry.getWsPort(), 1024, 65535));
+        setEditMode(true);
     }
 
-    private static class PengaturanEntry {
-        final int id;
-        final int idGame;
-        final String singkatanGame;
-        String namaTurnamen;
-        int poinMenang;
-        int poinSeri;
-        int poinKalah;
-        int boLiga;
-        int boPlayoff;
-        int topLolosPlayoff;
-        String wsHost;
-        int wsPort;
+    public void clearFormForCreate() {
+        table.clearSelection();
+        if (cmbGame.getItemCount() > 0) {
+            cmbGame.setSelectedIndex(0);
+        }
+        txtNamaTurnamen.setText("");
+        spPoinMenang.setValue(3);
+        spPoinSeri.setValue(1);
+        spPoinKalah.setValue(0);
+        spBoLiga.setValue(3);
+        spBoPlayoff.setValue(5);
+        spTopPlayoff.setValue(4);
+        txtWsHost.setText("127.0.0.1");
+        spWsPort.setValue(3000);
+        setEditMode(false);
+        txtNamaTurnamen.requestFocusInWindow();
+    }
 
-        PengaturanEntry(int id, int idGame, String singkatanGame, String namaTurnamen,
-                        int poinMenang, int poinSeri, int poinKalah, int boLiga, int boPlayoff,
-                        int topLolosPlayoff, String wsHost, int wsPort) {
-            this.id = id;
-            this.idGame = idGame;
-            this.singkatanGame = singkatanGame;
-            this.namaTurnamen = namaTurnamen;
-            this.poinMenang = poinMenang;
-            this.poinSeri = poinSeri;
-            this.poinKalah = poinKalah;
-            this.boLiga = boLiga;
-            this.boPlayoff = boPlayoff;
-            this.topLolosPlayoff = topLolosPlayoff;
-            this.wsHost = wsHost;
-            this.wsPort = wsPort;
+    public boolean confirmDelete(PengaturanTurnamen entry) {
+        int choice = JOptionPane.showConfirmDialog(
+                this,
+                "Yakin menghapus pengaturan turnamen \"" + safe(entry.getNamaTurnamen())
+                        + "\" (ID " + entry.getId() + ")?",
+                "Konfirmasi Hapus",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        return choice == JOptionPane.YES_OPTION;
+    }
+
+    public void showInfoDialog(String title, String message) {
+        JOptionPane.showMessageDialog(this, message, title, JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    public void showWarningDialog(String title, String message) {
+        JOptionPane.showMessageDialog(this, message, title, JOptionPane.WARNING_MESSAGE);
+    }
+
+    public void showErrorDialog(String title, String message) {
+        JOptionPane.showMessageDialog(this, message, title, JOptionPane.ERROR_MESSAGE);
+    }
+
+    // ===== Getter komponen & input form untuk Controller =====
+
+    public JButton getBtnRefresh() {
+        return btnRefresh;
+    }
+
+    public JButton getBtnSimpan() {
+        return btnSimpan;
+    }
+
+    public JButton getBtnReset() {
+        return btnReset;
+    }
+
+    public JButton getBtnHapus() {
+        return btnHapus;
+    }
+
+    public JTable getTable() {
+        return table;
+    }
+
+    public JComboBox<CabangGame> getCmbGame() {
+        return cmbGame;
+    }
+
+    public CabangGame getSelectedGame() {
+        int idx = cmbGame.getSelectedIndex();
+        return idx >= 0 ? cmbGame.getItemAt(idx) : null;
+    }
+
+    public JTextField getTxtNamaTurnamen() {
+        return txtNamaTurnamen;
+    }
+
+    public String getNamaTurnamenInput() {
+        return txtNamaTurnamen.getText();
+    }
+
+    public JTextField getTxtWsHost() {
+        return txtWsHost;
+    }
+
+    public String getWsHostInput() {
+        return txtWsHost.getText();
+    }
+
+    public int getPoinMenangInput() {
+        return (Integer) spPoinMenang.getValue();
+    }
+
+    public int getPoinSeriInput() {
+        return (Integer) spPoinSeri.getValue();
+    }
+
+    public int getPoinKalahInput() {
+        return (Integer) spPoinKalah.getValue();
+    }
+
+    public int getBoLigaInput() {
+        return (Integer) spBoLiga.getValue();
+    }
+
+    public int getBoPlayoffInput() {
+        return (Integer) spBoPlayoff.getValue();
+    }
+
+    public int getTopPlayoffInput() {
+        return (Integer) spTopPlayoff.getValue();
+    }
+
+    public int getWsPortInput() {
+        return (Integer) spWsPort.getValue();
+    }
+
+    // ===== Styling Tabel Seragam =====
+
+    private static JTable configureTable(JTable table) {
+        table.setAutoCreateRowSorter(true);
+        table.setFillsViewportHeight(true);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setRowHeight(40);
+        table.setShowVerticalLines(false);
+        table.setShowHorizontalLines(true);
+        table.setGridColor(TABLE_BORDER);
+        table.setIntercellSpacing(new Dimension(0, 1));
+        table.setBackground(Color.WHITE);
+
+        JTableHeader header = table.getTableHeader();
+        header.setReorderingAllowed(false);
+        header.setPreferredSize(new Dimension(header.getPreferredSize().width, 36));
+        header.setDefaultRenderer(new PengaturanHeaderRenderer());
+
+        PengaturanCellRenderer cellRenderer = new PengaturanCellRenderer();
+        TableColumnModel cols = table.getColumnModel();
+        for (int i = 0; i < cols.getColumnCount(); i++) {
+            cols.getColumn(i).setCellRenderer(cellRenderer);
         }
 
-        Object[] toRow() {
-            return new Object[]{
-                    id, singkatanGame, namaTurnamen, poinMenang, poinSeri, poinKalah,
-                    boLiga, boPlayoff, topLolosPlayoff, wsHost, wsPort
-            };
+        cols.getColumn(0).setMinWidth(70);
+        cols.getColumn(0).setPreferredWidth(80);
+        cols.getColumn(0).setMaxWidth(95);
+
+        cols.getColumn(1).setMinWidth(220);
+        cols.getColumn(1).setPreferredWidth(300);
+
+        cols.getColumn(2).setMinWidth(100);
+        cols.getColumn(2).setPreferredWidth(115);
+        cols.getColumn(2).setMaxWidth(135);
+
+        cols.getColumn(3).setMinWidth(125);
+        cols.getColumn(3).setPreferredWidth(140);
+        cols.getColumn(3).setMaxWidth(165);
+
+        cols.getColumn(4).setMinWidth(95);
+        cols.getColumn(4).setPreferredWidth(105);
+        cols.getColumn(4).setMaxWidth(125);
+
+        cols.getColumn(5).setMinWidth(135);
+        cols.getColumn(5).setPreferredWidth(155);
+        cols.getColumn(5).setMaxWidth(185);
+        return table;
+    }
+
+    private static final class PengaturanHeaderRenderer extends DefaultTableCellRenderer {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, false, false, row, column);
+            setBackground(TABLE_HEADER_BG);
+            setForeground(TABLE_HEADER_FG);
+            setFont(getFont().deriveFont(Font.BOLD, 11.5f));
+            setHorizontalAlignment(column == 1 ? SwingConstants.LEFT : SwingConstants.CENTER);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, TABLE_BORDER),
+                    BorderFactory.createEmptyBorder(0, 10, 0, 10)
+            ));
+            setOpaque(true);
+            return this;
         }
+    }
+
+    private static final class PengaturanCellRenderer extends DefaultTableCellRenderer {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, isSelected, false, row, column);
+            if (isSelected) {
+                setBackground(table.getSelectionBackground());
+                setForeground(table.getSelectionForeground());
+            } else {
+                setBackground(row % 2 == 1 ? TABLE_ZEBRA_BG : Color.WHITE);
+                setForeground(column == 0 || column == 1 ? UiTheme.TEXT_DARK : new Color(0x475569));
+            }
+            setHorizontalAlignment(column == 1 ? SwingConstants.LEFT : SwingConstants.CENTER);
+            setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+            boolean bold = column == 0 || column == 1;
+            setFont(table.getFont().deriveFont(bold ? Font.BOLD : Font.PLAIN, 13f));
+            setOpaque(true);
+            return this;
+        }
+    }
+
+    private static final class ScrollableContentPanel extends JPanel implements Scrollable {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 24;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 120;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static String safe(String text) {
+        return text != null && !text.isBlank() ? text : "-";
     }
 }
